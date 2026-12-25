@@ -1,8 +1,9 @@
 # talaria
 
-talaria lets Hermes start and steer sandboxed Antigravity sessions in your
-herdr-core without giving it access to your other terminals. You can take
-over a session and hand it back. The agent still runs as your login user.
+talaria lets [Hermes Agent](https://github.com/NousResearch/hermes-agent)
+start and steer sandboxed Antigravity sessions in [herdr-core](https://herdr.dev/core/)
+without giving Hermes access to your other terminals. You can take over a
+session and hand it back. The agent still runs as your login user.
 
 ## NixOS
 
