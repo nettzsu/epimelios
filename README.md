@@ -58,6 +58,28 @@ Omit `uid` if you already set `users.users.<username>.uid` in NixOS.
 
 Rebuild NixOS and check `systemctl is-active epimelios.socket`.
 
+## Configuration
+
+The NixOS module already sets the required environment variables. For other
+launchers, epimelios reads `/etc/epimelios/config.toml` by default. Set
+`EPIMELIOS_CONFIG` to use another file. Environment variables override the
+corresponding settings.
+
+```toml
+uid = 1000                         # EPIMELIOS_UID
+workdir = "/home/user/projects"    # EPIMELIOS_CWD
+socket = "/run/epimelios.sock"     # EPIMELIOS_SOCKET
+
+[programs]
+hc = "/usr/local/bin/hc"           # EPIMELIOS_HC
+agy = "/usr/local/bin/agy"         # EPIMELIOS_AGY
+```
+
+Use the session owner's numeric UID and an existing working directory. Omit
+`[programs]` to look up both executables on `PATH`. Keep the server's config
+and executable paths outside directories writable by the client. The client
+only needs the socket path. The file does not create a listening socket.
+
 ## Hermes skill
 
 Install the [skill](integrations/hermes/SKILL.md) as the user running Hermes,

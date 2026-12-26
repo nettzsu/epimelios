@@ -1,3 +1,4 @@
+import os
 from unittest.mock import MagicMock
 
 import pytest
@@ -51,3 +52,59 @@ def test_start_requires_workdir(monkeypatch):
     monkeypatch.delenv("EPIMELIOS_CWD", raising=False)
     with pytest.raises(ValueError, match="EPIMELIOS_CWD"):
         core.manage(["start"])
+
+
+def test_toml_settings(tmp_path, monkeypatch):
+    path = tmp_path / "config.toml"
+    path.write_text(f"""uid = {os.getuid()}
+workdir = "/srv/projects"
+socket = "/run/bridge.sock"
+
+[programs]
+hc = "/opt/bin/hc"
+agy = "/opt/bin/agy"
+""")
+    monkeypatch.setenv("EPIMELIOS_CONFIG", str(path))
+    for key in ("UID", "CWD", "SOCKET", "HC", "AGY"):
+        monkeypatch.delenv(f"EPIMELIOS_{key}", raising=False)
+    assert config.is_owner()
+    assert config.workdir() == "/srv/projects"
+    assert config.endpoint() == "/run/bridge.sock"
+    assert config.executable("hc") == "/opt/bin/hc"
+    assert config.executable("agy") == "/opt/bin/agy"
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "uid = true",
+        "uid = 1.5",
+        "programs = 1",
+        "programs.hc = false",
+        "workdir = []",
+        "socket = 42",
+        "workdr = '/work'",
+        "programs.ag = '/bin/agy'",
+    ],
+)
+def test_invalid_config(tmp_path, monkeypatch, entry):
+    path = tmp_path / "config.toml"
+    path.write_text(entry)
+    monkeypatch.setenv("EPIMELIOS_CONFIG", str(path))
+    monkeypatch.delenv("EPIMELIOS_SOCKET", raising=False)
+    with pytest.raises(ValueError, match="config.toml"):
+        config.endpoint()
+
+
+def test_default_config_and_environment_override(monkeypatch):
+    config.DEFAULT_CONFIG.write_text('workdir = "/file"')
+    assert config.workdir() == "/work"
+    monkeypatch.delenv("EPIMELIOS_CWD")
+    assert config.workdir() == "/file"
+
+
+def test_explicit_config_must_exist(monkeypatch, tmp_path):
+    monkeypatch.setenv("EPIMELIOS_CONFIG", str(tmp_path / "absent.toml"))
+    monkeypatch.delenv("EPIMELIOS_SOCKET", raising=False)
+    with pytest.raises(FileNotFoundError, match="absent.toml"):
+        config.endpoint()

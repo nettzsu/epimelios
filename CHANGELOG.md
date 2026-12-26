@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Optional TOML configuration in `/etc/epimelios/config.toml` or at the path
+  specified by `EPIMELIOS_CONFIG`. Environment variables take precedence.
+
 ### Changed
 
 - Clients can connect with just `EPIMELIOS_SOCKET`. The bridge now looks up

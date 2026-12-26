@@ -1,15 +1,56 @@
 import os
 import shutil
 import stat
+import tomllib
+from functools import cache
 from pathlib import Path
+
+DEFAULT_CONFIG = Path("/etc/epimelios/config.toml")
+
+
+@cache
+def _load(path, *, optional):
+    try:
+        with path.open("rb") as file:
+            data = tomllib.load(file)
+    except FileNotFoundError:
+        if optional:
+            return {}
+        raise
+    except tomllib.TOMLDecodeError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
+
+    programs = data.pop("programs", {})
+    if not isinstance(programs, dict):
+        raise ValueError(f"{path}: expected a [programs] table")  # noqa: TRY004 - invalid file content
+    for key in data.keys() - {"uid", "workdir", "socket"}:
+        raise ValueError(f"{path}: unknown setting {key}")
+    for key in programs.keys() - {"hc", "agy"}:
+        raise ValueError(f"{path}: unknown program {key}")
+    settings = data | programs
+    for key, value in settings.items():
+        if key == "uid":
+            if type(value) is not int or value < 0:
+                raise ValueError(f"{path}: expected a non-negative integer for uid")
+        elif not isinstance(value, str) or not os.path.isabs(value):
+            raise ValueError(f"{path}: expected an absolute path for {key}")
+    return settings
+
+
+def _setting(env, key, default=None):
+    if env in os.environ:
+        return os.environ[env]
+    path = Path(os.environ.get("EPIMELIOS_CONFIG", DEFAULT_CONFIG))
+    data = _load(path, optional="EPIMELIOS_CONFIG" not in os.environ)
+    return data.get(key, default)
 
 
 def endpoint():
-    return os.environ.get("EPIMELIOS_SOCKET", "/run/epimelios.sock")
+    return _setting("EPIMELIOS_SOCKET", "socket", "/run/epimelios.sock")
 
 
 def is_owner():
-    uid = os.environ.get("EPIMELIOS_UID")
+    uid = _setting("EPIMELIOS_UID", "uid")
     if uid is None:
         return False
     try:
@@ -33,7 +74,7 @@ def runtime_dir():
 
 def executable(name):
     key = f"EPIMELIOS_{name.upper()}"
-    path = os.environ.get(key)
+    path = _setting(key, name)
     if path is None:
         path = shutil.which(name)
         if path is None:
@@ -44,7 +85,7 @@ def executable(name):
 
 
 def workdir():
-    path = os.environ.get("EPIMELIOS_CWD", "")
+    path = _setting("EPIMELIOS_CWD", "workdir", "")
     if not os.path.isabs(path):
         raise ValueError("expected an absolute path for EPIMELIOS_CWD")
     return path
