@@ -13,17 +13,27 @@
 let
   runtime = "/run/user/${toString uid}";
   manager = "user@${toString uid}.service";
-  launcher = pkgs.writeText "talaria.py" ''
-    import sys
-    sys.path.insert(0, "${./src}")
-    from talaria.cli import main
-    main()
-  '';
+  python = pkgs.python3.withPackages (ps: [
+    (ps.buildPythonPackage {
+      pname = "talaria";
+      inherit ((builtins.fromTOML (builtins.readFile ./pyproject.toml)).project) version;
+      pyproject = true;
+      build-system = [ ps.uv-build ];
+      src = lib.fileset.toSource {
+        root = ./.;
+        fileset = lib.fileset.unions [
+          ./src
+          ./pyproject.toml
+          ./README.md
+        ];
+      };
+    })
+  ]);
   talaria = pkgs.writeShellScriptBin "talaria" ''
     export TALARIA_UID=${toString uid}
     export TALARIA_CWD=${lib.escapeShellArg workdir}
     export TALARIA_HC=${pkgs.herdr-core}/bin/hc
-    exec ${pkgs.python3}/bin/python3 -I ${launcher} "$@"
+    exec ${python}/bin/python3 -I -m talaria "$@"
   '';
 in
 {

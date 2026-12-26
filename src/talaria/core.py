@@ -13,16 +13,6 @@ WORKDIR = os.environ["TALARIA_CWD"]
 RUNTIME = Path(f"/run/user/{OWNER}")
 LABEL = "owner=talaria"
 
-USAGE = """Usage:
-  talaria start
-  talaria ls
-  talaria status <NAME>
-  talaria send <NAME> <TEXT>
-  talaria read <NAME>
-  talaria stop <NAME>
-  talaria take <NAME>
-  talaria release <NAME>"""
-
 
 @contextmanager
 def session_lock(*, wait):
@@ -91,7 +81,7 @@ def manage(args):
             if agent.NAME.fullmatch(r.get("name") or "") and "/" not in r["address"]
         )
     if len(args) < 2:
-        raise ValueError(USAGE)
+        raise ValueError("missing arguments; see talaria --help")
     op, name, *rest = args
     if op not in ("read", "status", "stop", "send"):
         raise ValueError("unsupported request")
