@@ -1,14 +1,29 @@
-{ user, uid, workdir }:
-{ config, lib, pkgs, ... }:
+{
+  user,
+  uid,
+  workdir,
+}:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   runtime = "/run/user/${toString uid}";
   manager = "user@${toString uid}.service";
+  launcher = pkgs.writeText "talaria.py" ''
+    import sys
+    sys.path.insert(0, "${./src}")
+    from talaria.cli import main
+    main()
+  '';
   talaria = pkgs.writeShellScriptBin "talaria" ''
     export TALARIA_UID=${toString uid}
     export TALARIA_CWD=${lib.escapeShellArg workdir}
     export TALARIA_HC=${pkgs.herdr-core}/bin/hc
-    exec ${pkgs.python3}/bin/python3 -I ${./talaria.py} "$@"
+    exec ${pkgs.python3}/bin/python3 -I ${launcher} "$@"
   '';
 in
 {
