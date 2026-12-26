@@ -13,22 +13,8 @@
 let
   runtime = "/run/user/${toString uid}";
   manager = "user@${toString uid}.service";
-  python = pkgs.python3.withPackages (ps: [
-    (ps.buildPythonPackage {
-      pname = "talaria";
-      inherit ((builtins.fromTOML (builtins.readFile ./pyproject.toml)).project) version;
-      pyproject = true;
-      build-system = [ ps.uv-build ];
-      src = lib.fileset.toSource {
-        root = ./.;
-        fileset = lib.fileset.unions [
-          ./src
-          ./pyproject.toml
-          ./README.md
-        ];
-      };
-    })
-  ]);
+  package = pkgs.callPackage ./package.nix { };
+  python = pkgs.python3.withPackages (_: [ package ]);
   talaria = pkgs.writeShellScriptBin "talaria" ''
     export TALARIA_UID=${toString uid}
     export TALARIA_CWD=${lib.escapeShellArg workdir}
