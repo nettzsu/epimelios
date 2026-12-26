@@ -11,7 +11,11 @@ python3Packages.buildPythonPackage {
       ./src
       ./pyproject.toml
       ./README.md
+      ./LICENSE
     ];
   };
-  meta.mainProgram = "epimelios";
+  meta = {
+    mainProgram = "epimelios";
+    license = lib.licenses.asl20;
+  };
 }
