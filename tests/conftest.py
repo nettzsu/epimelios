@@ -6,11 +6,11 @@ import pytest
 # The NixOS launcher normally sets these before importing the bridge.
 with patch.dict(
     os.environ,
-    TALARIA_UID=str(os.getuid()),
-    TALARIA_HC="/nonexistent/hc",
-    TALARIA_CWD="/work",
+    EPIMELIOS_UID=str(os.getuid()),
+    EPIMELIOS_HC="/nonexistent/hc",
+    EPIMELIOS_CWD="/work",
 ):
-    from talaria import core
+    from epimelios import core
 
 
 @pytest.fixture(autouse=True)

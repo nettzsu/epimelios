@@ -7,16 +7,16 @@ from pathlib import Path
 
 from .adapters import antigravity as agent
 
-HC = os.environ["TALARIA_HC"]
-OWNER = int(os.environ["TALARIA_UID"])
-WORKDIR = os.environ["TALARIA_CWD"]
+HC = os.environ["EPIMELIOS_HC"]
+OWNER = int(os.environ["EPIMELIOS_UID"])
+WORKDIR = os.environ["EPIMELIOS_CWD"]
 RUNTIME = Path(f"/run/user/{OWNER}")
-LABEL = "owner=talaria"
+LABEL = "owner=epimelios"
 
 
 @contextmanager
 def session_lock(*, wait):
-    with (RUNTIME / "talaria.lock").open("a") as lock:
+    with (RUNTIME / "epimelios.lock").open("a") as lock:
         flags = fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB
         fcntl.flock(lock, flags)
         yield
@@ -48,7 +48,7 @@ def lookup(name):
     if (
         info.get("name") != name
         or info.get("argv") != agent.PROGRAM
-        or info.get("labels", {}).get("owner") != "talaria"
+        or info.get("labels", {}).get("owner") != "epimelios"
         or info.get("keep")
     ):
         raise ValueError("not a managed terminal")
@@ -81,7 +81,7 @@ def manage(args):
             if agent.NAME.fullmatch(r.get("name") or "") and "/" not in r["address"]
         )
     if len(args) < 2:
-        raise ValueError("missing arguments; see talaria --help")
+        raise ValueError("missing arguments; see epimelios --help")
     op, name, *rest = args
     if op not in ("read", "status", "stop", "send"):
         raise ValueError("unsupported request")

@@ -3,7 +3,7 @@ from unittest.mock import Mock, call
 
 import pytest
 
-from talaria import core
+from epimelios import core
 
 NAME = "agy-a1b2c3d4e5f6"
 
@@ -13,7 +13,7 @@ def session():
     return {
         "name": NAME,
         "address": "t1",
-        "labels": {"owner": "talaria"},
+        "labels": {"owner": "epimelios"},
         "argv": ["/run/current-system/sw/bin/agy", "--sandbox"],
         "state": "live",
         "status": {"app": "antigravity", "state": "idle"},
@@ -47,7 +47,7 @@ def test_session_lifecycle(hc, session, monkeypatch):
         "--name",
         NAME,
         "--label",
-        "owner=talaria",
+        "owner=epimelios",
         "--cwd",
         "/work",
         "--",

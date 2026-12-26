@@ -1,7 +1,7 @@
 { lib, python3Packages }:
 
 python3Packages.buildPythonPackage {
-  pname = "talaria";
+  pname = "epimelios";
   inherit ((builtins.fromTOML (builtins.readFile ./pyproject.toml)).project) version;
   pyproject = true;
   build-system = [ python3Packages.uv-build ];
@@ -13,5 +13,5 @@ python3Packages.buildPythonPackage {
       ./README.md
     ];
   };
-  meta.mainProgram = "talaria";
+  meta.mainProgram = "epimelios";
 }

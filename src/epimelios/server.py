@@ -6,7 +6,7 @@ import sys
 
 from . import core
 
-ENDPOINT = "/run/talaria.sock"
+ENDPOINT = "/run/epimelios.sock"
 
 
 def serve():

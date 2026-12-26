@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from talaria import core, server
+from epimelios import core, server
 
 
 def serve(data, monkeypatch, capsys):

@@ -5,7 +5,7 @@ import sys
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(prog="talaria", allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog="epimelios", allow_abbrev=False)
     parser.add_argument(
         "--version", action="store_true", help="show the installed version"
     )
@@ -25,7 +25,7 @@ def parse_args():
     ):
         command = commands.add_parser(name, help=description, description=description)
         command.add_argument(
-            "name", metavar="<NAME>", help="session name from talaria ls"
+            "name", metavar="<NAME>", help="session name from epimelios ls"
         )
         if name == "send":
             command.add_argument(
@@ -47,13 +47,13 @@ def main():
     if args.version:
         from importlib.metadata import version
 
-        print(f"talaria {version('talaria')}")
+        print(f"epimelios {version('epimelios')}")
         return
 
     try:
         from . import core, server
     except KeyError as exc:
-        sys.exit(f"missing {exc.args[0]}; use the NixOS module to configure talaria")
+        sys.exit(f"missing {exc.args[0]}; use the NixOS module to configure epimelios")
 
     try:
         if args.serve:

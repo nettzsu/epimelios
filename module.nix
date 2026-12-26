@@ -6,23 +6,23 @@
 }:
 
 let
-  cfg = config.services.talaria;
+  cfg = config.services.epimelios;
   inherit (cfg) user uid workdir;
   owner = config.users.users.${user};
   runtime = "/run/user/${toString uid}";
   manager = "user@${toString uid}.service";
   package = pkgs.callPackage ./package.nix { };
   python = pkgs.python3.withPackages (_: [ package ]);
-  talaria = pkgs.writeShellScriptBin "talaria" ''
-    export TALARIA_UID=${toString uid}
-    export TALARIA_CWD=${lib.escapeShellArg workdir}
-    export TALARIA_HC=${pkgs.herdr-core}/bin/hc
-    exec ${python}/bin/python3 -I -m talaria "$@"
+  epimelios = pkgs.writeShellScriptBin "epimelios" ''
+    export EPIMELIOS_UID=${toString uid}
+    export EPIMELIOS_CWD=${lib.escapeShellArg workdir}
+    export EPIMELIOS_HC=${pkgs.herdr-core}/bin/hc
+    exec ${python}/bin/python3 -I -m epimelios "$@"
   '';
 in
 {
-  options.services.talaria = {
-    enable = lib.mkEnableOption "the talaria bridge to herdr-core";
+  options.services.epimelios = {
+    enable = lib.mkEnableOption "the epimelios bridge to herdr-core";
     user = lib.mkOption {
       type = lib.types.str;
       description = "Login user who owns the herdr-core sessions.";
@@ -31,7 +31,7 @@ in
       type = lib.types.ints.positive;
       default =
         if owner.uid == null then
-          throw "Set services.talaria.uid to the output of `id -u ${user}`."
+          throw "Set services.epimelios.uid to the output of `id -u ${user}`."
         else
           owner.uid;
       defaultText = lib.literalExpression "config.users.users.<user>.uid";
@@ -47,15 +47,15 @@ in
     assertions = [
       {
         assertion = owner.uid == null || owner.uid == uid;
-        message = "services.talaria.uid must match the session owner's UID.";
+        message = "services.epimelios.uid must match the session owner's UID.";
       }
     ];
-    environment.systemPackages = [ talaria ];
+    environment.systemPackages = [ epimelios ];
 
-    systemd.sockets.talaria = {
+    systemd.sockets.epimelios = {
       wantedBy = [ "sockets.target" ];
       socketConfig = {
-        ListenStream = "/run/talaria.sock";
+        ListenStream = "/run/epimelios.sock";
         SocketGroup = "hermes";
         SocketMode = "0660";
         Accept = true;
@@ -64,7 +64,7 @@ in
       };
     };
 
-    systemd.services."talaria@" = {
+    systemd.services."epimelios@" = {
       after = [ manager ];
       requires = [ manager ];
       environment = {
@@ -75,7 +75,7 @@ in
       };
       serviceConfig = {
         User = user;
-        ExecStart = "${talaria}/bin/talaria --serve";
+        ExecStart = "${epimelios}/bin/epimelios --serve";
         StandardInput = "socket";
         StandardOutput = "socket";
         StandardError = "journal";

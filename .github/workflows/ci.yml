@@ -34,5 +34,5 @@ jobs:
       - name: Build and verify CLI
         run: |
           nix build --no-update-lock-file
-          ./result/bin/talaria --version
-          ./result/bin/talaria --help
+          ./result/bin/epimelios --version
+          ./result/bin/epimelios --help
