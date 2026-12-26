@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+
+      - name: Check flake
+        run: nix flake check --no-update-lock-file --all-systems
+
+      - name: Lint and check formatting
+        run: |
+          nix develop --no-update-lock-file -c ruff check src tests
+          nix develop --no-update-lock-file -c ruff format --check src tests
+          nix develop --no-update-lock-file -c nixfmt --check ./*.nix
+
+      - name: Run tests
+        run: nix develop --no-update-lock-file -c uv run --locked pytest -q
+
+      - name: Build and verify CLI
+        run: |
+          nix build --no-update-lock-file
+          ./result/bin/talaria --version
+          ./result/bin/talaria --help
