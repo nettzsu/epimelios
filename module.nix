@@ -10,6 +10,7 @@ let
   inherit (cfg) user uid workdir;
   owner = config.users.users.${user};
   runtime = "/run/user/${toString uid}";
+  socket = "/run/epimelios.sock";
   manager = "user@${toString uid}.service";
   package = pkgs.callPackage ./package.nix { };
   python = pkgs.python3.withPackages (_: [ package ]);
@@ -17,6 +18,11 @@ let
     export EPIMELIOS_UID=${toString uid}
     export EPIMELIOS_CWD=${lib.escapeShellArg workdir}
     export EPIMELIOS_HC=${pkgs.herdr-core}/bin/hc
+    export EPIMELIOS_AGY=/run/current-system/sw/bin/agy
+    export EPIMELIOS_SOCKET=${socket}
+    if [ "$UID" = "$EPIMELIOS_UID" ]; then
+      export XDG_RUNTIME_DIR=${runtime}
+    fi
     exec ${python}/bin/python3 -I -m epimelios "$@"
   '';
 in
@@ -55,7 +61,7 @@ in
     systemd.sockets.epimelios = {
       wantedBy = [ "sockets.target" ];
       socketConfig = {
-        ListenStream = "/run/epimelios.sock";
+        ListenStream = socket;
         SocketGroup = "hermes";
         SocketMode = "0660";
         Accept = true;

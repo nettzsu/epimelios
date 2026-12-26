@@ -1,7 +1,8 @@
 import argparse
-import os
 import subprocess
 import sys
+
+from . import config, core, server
 
 
 def parse_args():
@@ -51,17 +52,12 @@ def main():
         return
 
     try:
-        from . import core, server
-    except KeyError as exc:
-        sys.exit(f"missing {exc.args[0]}; use the NixOS module to configure epimelios")
-
-    try:
         if args.serve:
             server.serve()
-        elif args.command == "ls" and os.getuid() == core.OWNER:
+        elif args.command == "ls" and config.is_owner():
             print(core.manage(["ls"]))
         elif args.command in ("take", "release"):
-            if os.getuid() != core.OWNER:
+            if not config.is_owner():
                 raise ValueError("owner only")
             core.handoff(args.command, args.name)
         else:

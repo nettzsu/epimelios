@@ -14,7 +14,7 @@ def session():
         "name": NAME,
         "address": "t1",
         "labels": {"owner": "epimelios"},
-        "argv": ["/run/current-system/sw/bin/agy", "--sandbox"],
+        "argv": ["/opt/bin/agy", "--sandbox"],
         "state": "live",
         "status": {"app": "antigravity", "state": "idle"},
     }

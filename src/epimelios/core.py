@@ -1,22 +1,17 @@
 import fcntl
 import json
-import os
 import subprocess
 from contextlib import contextmanager
-from pathlib import Path
 
+from . import config
 from .adapters import antigravity as agent
 
-HC = os.environ["EPIMELIOS_HC"]
-OWNER = int(os.environ["EPIMELIOS_UID"])
-WORKDIR = os.environ["EPIMELIOS_CWD"]
-RUNTIME = Path(f"/run/user/{OWNER}")
 LABEL = "owner=epimelios"
 
 
 @contextmanager
 def session_lock(*, wait):
-    with (RUNTIME / "epimelios.lock").open("a") as lock:
+    with (config.runtime_dir() / "epimelios.lock").open("a") as lock:
         flags = fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB
         fcntl.flock(lock, flags)
         yield
@@ -24,7 +19,7 @@ def session_lock(*, wait):
 
 def call(*args):
     p = subprocess.run(
-        [HC, *args],
+        [config.executable("hc"), *args],
         check=False,
         stdin=subprocess.DEVNULL,
         capture_output=True,
@@ -39,7 +34,7 @@ def call(*args):
 def valid(name):
     if not agent.NAME.fullmatch(name):
         raise ValueError("expected a managed session name")
-    return RUNTIME / (name + ".manual")
+    return config.runtime_dir() / (name + ".manual")
 
 
 def lookup(name):
@@ -47,7 +42,7 @@ def lookup(name):
     info = json.loads(call("get", "--json", name))
     if (
         info.get("name") != name
-        or info.get("argv") != agent.PROGRAM
+        or info.get("argv") != agent.program()
         or info.get("labels", {}).get("owner") != "epimelios"
         or info.get("keep")
     ):
@@ -68,9 +63,9 @@ def manage(args):
             "--label",
             LABEL,
             "--cwd",
-            WORKDIR,
+            config.workdir(),
             "--",
-            *agent.PROGRAM,
+            *agent.program(),
         )
         return name
     if args == ["ls"]:
@@ -118,8 +113,8 @@ def handoff(action, name):
         if not already_manual:
             marker.touch(exist_ok=False)
     try:
-        subprocess.run([HC, "attach", name], check=True)
-    except (OSError, subprocess.CalledProcessError) as exc:
+        subprocess.run([config.executable("hc"), "attach", name], check=True)
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         if not already_manual:
             marker.unlink(missing_ok=True)
         raise ValueError(f"attach failed: {exc}") from exc

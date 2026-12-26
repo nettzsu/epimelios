@@ -1,8 +1,13 @@
 import re
 import secrets
 
-PROGRAM = ["/run/current-system/sw/bin/agy", "--sandbox"]
+from .. import config
+
 NAME = re.compile(r"agy-[0-9a-f]{12}")
+
+
+def program():
+    return [config.executable("agy"), "--sandbox"]
 
 
 def new_name():

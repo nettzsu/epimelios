@@ -14,7 +14,7 @@ def serve(data, monkeypatch, capsys):
 
 
 def test_non_owner_cannot_serve(monkeypatch, capsys):
-    monkeypatch.setattr(core, "OWNER", -1)
+    monkeypatch.delenv("EPIMELIOS_UID")
     assert serve(b'["ls"]\n', monkeypatch, capsys) == {"error": "owner only"}
 
 

@@ -1,17 +1,14 @@
 import json
-import os
 import socket
 import subprocess
 import sys
 
-from . import core
-
-ENDPOINT = "/run/epimelios.sock"
+from . import config, core
 
 
 def serve():
     try:
-        if os.getuid() != core.OWNER:
+        if not config.is_owner():
             raise ValueError("owner only")
         data = sys.stdin.buffer.readline(16385)
         if len(data) > 16384 or not data.endswith(b"\n"):
@@ -30,7 +27,7 @@ def serve():
 def request(args):
     with socket.socket(socket.AF_UNIX) as s:
         s.settimeout(85)
-        s.connect(ENDPOINT)
+        s.connect(config.endpoint())
         s.sendall(json.dumps(args, ensure_ascii=False).encode() + b"\n")
         reply = json.loads(s.makefile("rb").readline())
         if "error" in reply:
