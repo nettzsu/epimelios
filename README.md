@@ -39,6 +39,17 @@ Omit `uid` if you already set `users.users.<username>.uid` in NixOS.
 
 Rebuild NixOS and check `systemctl is-active epimelios.socket`.
 
+## Hermes skill
+
+Install the [skill](integrations/hermes/SKILL.md) as the user running Hermes,
+using the same profile:
+
+```sh
+hermes skills install https://raw.githubusercontent.com/nettzsu/epimelios/main/integrations/hermes/SKILL.md
+```
+
+Check that `hermes skills list` shows `epimelios` as enabled.
+
 ## Usage
 
 Ask Hermes to use epimelios. For example:
