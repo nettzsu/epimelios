@@ -4,7 +4,26 @@
 
 <h1 align="center">epimelios</h1>
 
-epimelios lets [Hermes Agent](https://github.com/NousResearch/hermes-agent)
+<p align="center">
+  <a href="https://github.com/nettzsu/epimelios/actions/workflows/ci.yml"><img
+    alt="CI"
+    src="https://img.shields.io/github/actions/workflow/status/nettzsu/epimelios/ci.yml?style=flat-square&amp;labelColor=000&amp;color=fff&amp;label=ci"
+  /></a>
+  <a href="https://github.com/nettzsu/epimelios/releases"><img
+    alt="Releases"
+    src="https://img.shields.io/badge/release-unreleased-fff?style=flat-square&amp;labelColor=000"
+  /></a>
+  <a href="LICENSE"><img
+    alt="License: Apache-2.0"
+    src="https://img.shields.io/badge/license-Apache--2.0-fff?style=flat-square&amp;labelColor=000"
+  /></a>
+  <a href="https://x.com/mlxviikuznetsov"><img
+    alt="@mlxviikuznetsov on X"
+    src="https://img.shields.io/badge/%40mlxviikuznetsov-000?style=flat-square&amp;logo=x&amp;logoColor=fff&amp;labelColor=000"
+  /></a>
+</p>
+
+**epimelios** lets [Hermes Agent](https://github.com/NousResearch/hermes-agent)
 start and steer sandboxed Antigravity sessions in [herdr-core](https://herdr.dev/core/)
 without giving Hermes access to your other terminals. You can take over a
 session and hand it back. The agent still runs as your login user.
