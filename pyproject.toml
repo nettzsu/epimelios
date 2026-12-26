@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "epimelios"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Control external agents from Hermes through herdr-core"
 readme = "README.md"
 license = "Apache-2.0"

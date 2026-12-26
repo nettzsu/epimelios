@@ -11,7 +11,7 @@
   /></a>
   <a href="https://github.com/nettzsu/epimelios/releases"><img
     alt="Releases"
-    src="https://img.shields.io/badge/release-unreleased-fff?style=flat-square&amp;labelColor=000"
+    src="https://img.shields.io/github/v/release/nettzsu/epimelios?style=flat-square&amp;labelColor=000&amp;color=fff"
   /></a>
   <a href="LICENSE"><img
     alt="License: Apache-2.0"
