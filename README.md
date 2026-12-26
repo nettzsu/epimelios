@@ -1,4 +1,8 @@
-# epimelios
+<p align="center">
+  <img width="256" alt="logo" src="assets/talaria.png" />
+</p>
+
+<h1 align="center">epimelios</h1>
 
 epimelios lets [Hermes Agent](https://github.com/NousResearch/hermes-agent)
 start and steer sandboxed Antigravity sessions in [herdr-core](https://herdr.dev/core/)
