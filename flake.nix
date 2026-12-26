@@ -12,6 +12,8 @@
       ];
     in
     {
+      nixosModules.default = import ./module.nix;
+
       packages = forEachSystem (system: {
         default = nixpkgs.legacyPackages.${system}.callPackage ./package.nix { };
       });

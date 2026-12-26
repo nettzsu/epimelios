@@ -11,22 +11,27 @@ Install `herdr-core` and `antigravity-cli` system-wide. Sign in to `agy` as
 the session owner and enable lingering for that user. The Hermes service
 account must belong to the `hermes` group.
 
-Add talaria as a source input in your system flake:
+Add talaria to your system flake:
 
 ```nix
-inputs.talaria = { url = "github:nettzsu/talaria"; flake = false; };
+inputs.talaria.url = "github:nettzsu/talaria";
 ```
 
-Pass `inputs` through `specialArgs`. In the host module, add this entry to
-`imports`, using your login name, numeric UID and an existing directory:
+Pass `inputs` through `specialArgs`. In your host module, configure the
+session owner and an existing working directory:
 
 ```nix
-(import "${inputs.talaria}/module.nix" {
+imports = [ inputs.talaria.nixosModules.default ];
+
+services.talaria = {
+  enable = true;
   user = "<username>";
-  uid = 1000; # check with `id -u`
+  uid = 1000; # replace with the output of `id -u <username>`
   workdir = "/home/<username>/projects";
-})
+};
 ```
+
+Omit `uid` if you already set `users.users.<username>.uid` in NixOS.
 
 Rebuild NixOS and check `systemctl is-active talaria.socket`.
 
