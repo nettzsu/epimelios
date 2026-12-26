@@ -78,7 +78,21 @@ agy = "/usr/local/bin/agy"         # EPIMELIOS_AGY
 Use the session owner's numeric UID and an existing working directory. Omit
 `[programs]` to look up both executables on `PATH`. Keep the server's config
 and executable paths outside directories writable by the client. The client
-only needs the socket path. The file does not create a listening socket.
+only needs the socket path.
+
+## Standalone server
+
+Instead of socket activation, run `epimelios serve` in the foreground as the
+configured session owner. Set `socket` to a path such as `/run/epimelios/bridge.sock`.
+The parent directory must already exist. For a separate client account, use a
+trusted directory owned by the session owner, with the client group and mode
+`2750` so the socket inherits that group. Do not grant the client write access
+to the directory. Use a private `XDG_RUNTIME_DIR` shared by the server and the
+owner's CLI, not by the client.
+
+The socket is created with mode `0660` and removed on normal shutdown.
+Existing paths are never overwritten. Restart the server after changing the
+configuration.
 
 ## Hermes skill
 

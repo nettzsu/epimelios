@@ -14,6 +14,7 @@ def parse_args():
     commands = parser.add_subparsers(
         dest="command", title="commands", metavar="<COMMAND>"
     )
+    commands.add_parser("serve", help="listen on the Unix socket (owner only)")
     commands.add_parser("start", help="start a sandboxed session")
     commands.add_parser("ls", help="list managed sessions")
     for name, description in (
@@ -54,6 +55,8 @@ def main():
     try:
         if args.serve:
             server.serve()
+        elif args.command == "serve":
+            server.listen()
         elif args.command == "ls" and config.is_owner():
             print(core.manage(["ls"]))
         elif args.command in ("take", "release"):

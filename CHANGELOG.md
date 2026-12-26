@@ -4,6 +4,7 @@
 
 ### Added
 
+- `epimelios serve` listens on a Unix socket without systemd socket activation.
 - Optional TOML configuration in `/etc/epimelios/config.toml` or at the path
   specified by `EPIMELIOS_CONFIG`. Environment variables take precedence.
 
