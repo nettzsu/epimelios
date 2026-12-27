@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.2.0] - 2026-12-27
+
 ### Added
 
 - `epimelios serve` listens on a Unix socket without systemd socket activation.
