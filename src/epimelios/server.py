@@ -4,7 +4,6 @@ import signal
 import socket
 import socketserver
 import subprocess
-import sys
 from contextlib import suppress
 from pathlib import Path
 
@@ -27,10 +26,6 @@ def _reply(stream):
             return {"result": core.manage(request)}
     except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
         return {"error": str(exc)}
-
-
-def serve():
-    print(json.dumps(_reply(sys.stdin.buffer)))
 
 
 class _Handler(socketserver.StreamRequestHandler):

@@ -15,7 +15,16 @@ def test_prompt_reaches_bridge_as_one_argument(monkeypatch):
     request.assert_called_once_with(args)
 
 
-@pytest.mark.parametrize("args", [["send", "name"], ["ls", "extra"], ["--serve", "ls"]])
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["send", "name"],
+        ["ls", "extra"],
+        ["--serve"],
+        ["--version", "ls"],
+        ["serve", "extra"],
+    ],
+)
 def test_invalid_arguments_exit_before_connecting(monkeypatch, args):
     monkeypatch.setattr(sys, "argv", ["epimelios", *args])
     with pytest.raises(SystemExit) as exc:

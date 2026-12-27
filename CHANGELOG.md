@@ -16,6 +16,11 @@
 - Clients can connect with just `EPIMELIOS_SOCKET`. The bridge now looks up
   `hc` and `agy` on `PATH` unless `EPIMELIOS_HC` and `EPIMELIOS_AGY` are set.
 
+### Removed
+
+- Removed the internal `--serve` handler for socket activation. Run
+  `epimelios serve` as a foreground process instead.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added

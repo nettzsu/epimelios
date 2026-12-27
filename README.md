@@ -85,7 +85,7 @@ only needs the socket path.
 
 ## Standalone server
 
-Instead of socket activation, run `epimelios serve` in the foreground as the
+Run `epimelios serve` in the foreground as the
 configured session owner. Set `socket` to a path such as `/run/epimelios/bridge.sock`.
 The parent directory must already exist. For a separate client account, use a
 trusted directory owned by the session owner, with the client group and mode

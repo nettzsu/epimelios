@@ -19,10 +19,10 @@ def test_client_only_needs_socket(tmp_path, monkeypatch):
     client.connect.assert_called_once_with(path)
 
 
-def test_invalid_owner_is_reported(monkeypatch, capsys):
+def test_invalid_owner_is_reported(monkeypatch):
     monkeypatch.setenv("EPIMELIOS_UID", "oops")
-    server.serve()
-    assert "EPIMELIOS_UID" in capsys.readouterr().out
+    with pytest.raises(ValueError, match="EPIMELIOS_UID"):
+        server.listen()
 
 
 def test_runtime_uses_private_xdg_directory(monkeypatch, tmp_path):

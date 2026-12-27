@@ -12,15 +12,9 @@ import pytest
 from epimelios import core, server
 
 
-def serve(data, monkeypatch, capsys):
-    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(data)))
-    server.serve()
-    return json.loads(capsys.readouterr().out)
-
-
-def test_non_owner_cannot_serve(monkeypatch, capsys):
+def test_non_owner_cannot_serve(monkeypatch):
     monkeypatch.delenv("EPIMELIOS_UID")
-    assert serve(b'["ls"]\n', monkeypatch, capsys) == {"error": "owner only"}
+    assert server._reply(io.BytesIO(b'["ls"]\n')) == {"error": "owner only"}
 
 
 @pytest.mark.parametrize(
@@ -34,14 +28,14 @@ def test_non_owner_cannot_serve(monkeypatch, capsys):
         b'["read", "remote/t1"]\n',
     ],
 )
-def test_invalid_requests_never_reach_hc(data, monkeypatch, capsys):
+def test_invalid_requests_never_reach_hc(data, monkeypatch):
     monkeypatch.setattr(core, "call", lambda *args: pytest.fail("unexpected hc call"))
-    assert "error" in serve(data, monkeypatch, capsys)
+    assert "error" in server._reply(io.BytesIO(data))
 
 
-def test_list_reply(monkeypatch, capsys):
+def test_list_reply(monkeypatch):
     monkeypatch.setattr(core, "call", lambda *args: '{"terminals": []}')
-    assert serve(b'["ls"]\n', monkeypatch, capsys) == {"result": ""}
+    assert server._reply(io.BytesIO(b'["ls"]\n')) == {"result": ""}
 
 
 @pytest.fixture

@@ -10,7 +10,6 @@ def parse_args():
     parser.add_argument(
         "--version", action="store_true", help="show the installed version"
     )
-    parser.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
     commands = parser.add_subparsers(
         dest="command", title="commands", metavar="<COMMAND>"
     )
@@ -35,10 +34,9 @@ def parse_args():
             )
 
     args = parser.parse_args()
-    if args.serve or args.version:
-        if args.command or (args.serve and args.version):
-            parser.error("expected a single operation")
-    elif not args.command:
+    if args.version and args.command:
+        parser.error("expected a single operation")
+    if not args.version and not args.command:
         parser.print_help()
         parser.exit()
     return args
@@ -53,9 +51,7 @@ def main():
         return
 
     try:
-        if args.serve:
-            server.serve()
-        elif args.command == "serve":
+        if args.command == "serve":
             server.listen()
         elif args.command == "ls" and config.is_owner():
             print(core.manage(["ls"]))
