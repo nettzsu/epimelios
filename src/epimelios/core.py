@@ -81,16 +81,17 @@ def manage(args):
     if op not in ("read", "status", "stop", "send"):
         raise ValueError("unsupported request")
     info, marker = lookup(name)
+    manual = marker.exists()
     if op == "status" and not rest:
         return json.dumps(
             {
                 "state": info["state"],
-                "status": None if marker.exists() else info.get("status"),
-                "manual": marker.exists(),
+                "status": None if manual else info.get("status"),
+                "manual": manual,
                 "turn": info.get("turn"),
             }
         )
-    if marker.exists():
+    if manual:
         raise ValueError("manual control; owner must release first")
     if op == "read" and not rest:
         return call("read", "--lines", "40", name)
@@ -112,9 +113,16 @@ def handoff(action, name):
         already_manual = marker.exists()
         if not already_manual:
             marker.touch(exist_ok=False)
-    try:
-        subprocess.run([config.executable("hc"), "attach", name], check=True)
-    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
-        if not already_manual:
-            marker.unlink(missing_ok=True)
-        raise ValueError(f"attach failed: {exc}") from exc
+        try:
+            attach = subprocess.Popen([config.executable("hc"), "attach", name])
+        except (OSError, ValueError) as exc:
+            if not already_manual:
+                marker.unlink(missing_ok=True)
+            raise ValueError(f"attach failed: {exc}") from exc
+
+    # Once attach starts, only an explicit release can return control.
+    with attach:
+        if code := attach.wait():
+            raise ValueError(
+                f"attach failed (status {code}); control not released automatically"
+            )

@@ -1,5 +1,6 @@
 import json
-from unittest.mock import Mock, call
+import sys
+from unittest.mock import MagicMock, Mock, call
 
 import pytest
 
@@ -87,7 +88,9 @@ def test_rejects_non_prompt_input(hc, prompt):
 
 
 def test_take_blocks_access_until_release(hc, monkeypatch):
-    monkeypatch.setattr(core.subprocess, "run", Mock())
+    attach = MagicMock()
+    attach.wait.return_value = 0
+    monkeypatch.setattr(core.subprocess, "Popen", Mock(return_value=attach))
     core.handoff("take", NAME)
     status = json.loads(core.manage(["status", NAME]))
     assert status["manual"] and status["status"] is None
@@ -99,13 +102,39 @@ def test_take_blocks_access_until_release(hc, monkeypatch):
     hc.assert_called_with("read", "--lines", "40", NAME)
 
 
+def test_old_attach_failure_preserves_new_take(hc, monkeypatch):
+    def fail_after_retake():
+        with core.session_lock(wait=False):
+            assert core.valid(NAME).exists()
+        core.handoff("release", NAME)
+        core.handoff("take", NAME)
+        return 1
+
+    old, new = MagicMock(), MagicMock()
+    old.wait.side_effect = fail_after_retake
+    new.wait.return_value = 0
+    monkeypatch.setattr(core.subprocess, "Popen", Mock(side_effect=[old, new]))
+    with pytest.raises(ValueError, match="attach failed"):
+        core.handoff("take", NAME)
+    assert json.loads(core.manage(["status", NAME]))["manual"]
+
+
+def test_nonzero_attach_keeps_manual_control(hc, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("EPIMELIOS_HC", sys.executable)
+    (tmp_path / "attach").write_text("raise SystemExit(1)\n")
+
+    with pytest.raises(ValueError, match="attach failed"):
+        core.handoff("take", NAME)
+    with pytest.raises(ValueError, match="manual control"):
+        core.manage(["read", NAME])
+
+
 @pytest.mark.parametrize("already_manual", [True, False])
-def test_failed_attach_restores_previous_ownership(hc, monkeypatch, already_manual):
+def test_failed_spawn_restores_previous_ownership(hc, already_manual):
     if already_manual:
         core.valid(NAME).touch()
-    monkeypatch.setattr(
-        core.subprocess, "run", Mock(side_effect=OSError("attach failed"))
-    )
+    # The fixture points EPIMELIOS_HC at a missing executable.
     with pytest.raises(ValueError, match="attach failed"):
         core.handoff("take", NAME)
     assert json.loads(core.manage(["status", NAME]))["manual"] is already_manual
