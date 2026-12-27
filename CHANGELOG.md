@@ -10,6 +10,9 @@
 
 ### Changed
 
+- NixOS now runs `epimelios.service` instead of `epimelios.socket`. Restart
+  Hermes after switching to pick up the new `epimelios` group. The socket
+  moved to `/run/epimelios/bridge.sock`.
 - Clients can connect with just `EPIMELIOS_SOCKET`. The bridge now looks up
   `hc` and `agy` on `PATH` unless `EPIMELIOS_HC` and `EPIMELIOS_AGY` are set.
 

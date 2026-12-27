@@ -31,8 +31,8 @@ session and hand it back. The agent still runs as your login user.
 ## NixOS
 
 Install `herdr-core` and `antigravity-cli` system-wide. Sign in to `agy` as
-the session owner and enable lingering for that user. The Hermes service
-account must belong to the `hermes` group.
+the session owner and enable lingering for that user. The module grants the `hermes`
+account access to the bridge through a dedicated `epimelios` group.
 
 Add epimelios to your system flake:
 
@@ -56,7 +56,10 @@ services.epimelios = {
 
 Omit `uid` if you already set `users.users.<username>.uid` in NixOS.
 
-Rebuild NixOS and check `systemctl is-active epimelios.socket`.
+Rebuild NixOS and check `systemctl is-active epimelios.service`. Restart
+Hermes after the first switch to pick up the new group membership. The
+module sets the socket path to `/run/epimelios/bridge.sock` for both the
+server and the CLI.
 
 ## Configuration
 

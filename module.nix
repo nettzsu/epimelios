@@ -10,7 +10,7 @@ let
   inherit (cfg) user uid workdir;
   owner = config.users.users.${user};
   runtime = "/run/user/${toString uid}";
-  socket = "/run/epimelios.sock";
+  socket = "/run/epimelios/bridge.sock";
   manager = "user@${toString uid}.service";
   package = pkgs.callPackage ./package.nix { };
   python = pkgs.python3.withPackages (_: [ package ]);
@@ -58,19 +58,11 @@ in
     ];
     environment.systemPackages = [ epimelios ];
 
-    systemd.sockets.epimelios = {
-      wantedBy = [ "sockets.target" ];
-      socketConfig = {
-        ListenStream = socket;
-        SocketGroup = "hermes";
-        SocketMode = "0660";
-        Accept = true;
-        MaxConnections = 4;
-        RemoveOnStop = true;
-      };
-    };
+    users.groups.epimelios.members = [ "hermes" ];
 
-    systemd.services."epimelios@" = {
+    systemd.services.epimelios = {
+      description = "epimelios bridge to herdr-core";
+      wantedBy = [ "multi-user.target" ];
       after = [ manager ];
       requires = [ manager ];
       environment = {
@@ -81,11 +73,12 @@ in
       };
       serviceConfig = {
         User = user;
-        ExecStart = "${epimelios}/bin/epimelios --serve";
-        StandardInput = "socket";
-        StandardOutput = "socket";
-        StandardError = "journal";
-        RuntimeMaxSec = 80;
+        Group = "epimelios";
+        RuntimeDirectory = "epimelios";
+        RuntimeDirectoryMode = "0750";
+        ExecStart = "${epimelios}/bin/epimelios serve";
+        Restart = "on-failure";
+        RestartSec = 2;
         NoNewPrivileges = true;
         UMask = "0077";
       };
