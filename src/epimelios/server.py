@@ -24,16 +24,26 @@ def _reply(stream):
             raise ValueError("expected strings")
         with core.session_lock(wait=False):
             return {"result": core.manage(request)}
-    except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+    except subprocess.TimeoutExpired:
+        return {"error": "hc timed out; check status before retrying"}
+    except (ValueError, OSError) as exc:
         return {"error": str(exc)}
+
+
+def _timeout(signum, frame):
+    raise TimeoutError("bridge request timed out; check status before retrying")
 
 
 class _Handler(socketserver.StreamRequestHandler):
     def handle(self):
-        signal.signal(signal.SIGALRM, _stop)
         os.umask(0o077)
-        signal.alarm(80)
+        # One budget for the entire request, including all hc calls.
+        signal.signal(signal.SIGALRM, _timeout)
+        signal.alarm(75)
         reply = _reply(self.rfile)
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, _stop)
+        signal.alarm(5)
         with suppress(BrokenPipeError, ConnectionResetError):
             self.wfile.write((json.dumps(reply) + "\n").encode())
 
@@ -87,8 +97,19 @@ def request(args):
     with socket.socket(socket.AF_UNIX) as s:
         s.settimeout(85)
         s.connect(config.endpoint())
-        s.sendall(json.dumps(args, ensure_ascii=False).encode() + b"\n")
-        reply = json.loads(s.makefile("rb").readline())
+        try:
+            s.sendall(json.dumps(args, ensure_ascii=False).encode() + b"\n")
+            with s.makefile("rb") as stream:
+                data = stream.readline()
+        except (ConnectionError, TimeoutError) as exc:
+            raise ValueError(
+                f"bridge request interrupted: {exc}; check status before retrying"
+            ) from exc
+        if not data.endswith(b"\n"):
+            raise ValueError(
+                "incomplete reply from bridge; check status before retrying"
+            )
+        reply = json.loads(data)
         if "error" in reply:
             raise ValueError(reply["error"])
         return reply["result"]

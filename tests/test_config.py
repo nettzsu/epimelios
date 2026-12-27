@@ -1,3 +1,4 @@
+import io
 import os
 from unittest.mock import MagicMock
 
@@ -12,7 +13,7 @@ def test_client_only_needs_socket(tmp_path, monkeypatch):
     path = str(tmp_path / "bridge.sock")
     monkeypatch.setenv("EPIMELIOS_SOCKET", path)
     client = MagicMock()
-    client.makefile.return_value.readline.return_value = b'{"result":"ok"}'
+    client.makefile.return_value = io.BytesIO(b'{"result":"ok"}\n')
     monkeypatch.setattr(server.socket, "socket", lambda family: client)
     client.__enter__.return_value = client
     assert server.request(["ls"]) == "ok"

@@ -1,9 +1,11 @@
 import io
 import json
+import signal
 import socket
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -31,6 +33,16 @@ def test_non_owner_cannot_serve(monkeypatch):
 def test_invalid_requests_never_reach_hc(data, monkeypatch):
     monkeypatch.setattr(core, "call", lambda *args: pytest.fail("unexpected hc call"))
     assert "error" in server._reply(io.BytesIO(data))
+
+
+def test_hc_timeout_does_not_echo_arguments(monkeypatch):
+    def timeout(*args):
+        raise subprocess.TimeoutExpired(["hc", "send", "private prompt"], 70)
+
+    monkeypatch.setattr(core, "call", timeout)
+    error = server._reply(io.BytesIO(b'["ls"]\n'))["error"]
+    assert "private prompt" not in error
+    assert "check status" in error
 
 
 def test_list_reply(monkeypatch):
@@ -79,6 +91,52 @@ def connect(endpoint):
                 client.close()
                 raise
             time.sleep(0.01)
+
+
+@pytest.mark.parametrize("partial", [b"", b'{"result": "ok"}'])
+def test_interrupted_reply(endpoint, partial):
+    with socket.socket(socket.AF_UNIX) as listener, ThreadPoolExecutor() as pool:
+        listener.bind(str(endpoint))
+        listener.listen()
+        listener.settimeout(3)
+        response = pool.submit(server.request, ["ls"])
+        client, _ = listener.accept()
+        with client:
+            client.settimeout(3)
+            with client.makefile("rb") as stream:
+                assert json.loads(stream.readline()) == ["ls"]
+            client.sendall(partial)
+        with pytest.raises(ValueError, match="incomplete reply.*check status"):
+            response.result(timeout=3)
+
+
+def test_request_alarm_during_stop_returns_error(endpoint, monkeypatch):
+    name = "agy-a1b2c3d4e5f6"
+
+    def hc(op, *_):
+        if op == "get":
+            return json.dumps(
+                {
+                    "name": name,
+                    "argv": core.agent.program(),
+                    "labels": {"owner": "epimelios"},
+                    "state": "live",
+                }
+            )
+        assert op == "kill"
+        signal.raise_signal(signal.SIGALRM)
+
+    monkeypatch.setattr(core, "call", hc)
+    with (
+        server._Server(str(endpoint), server._Handler) as bridge,
+        connect(endpoint) as client,
+    ):
+        client.sendall(json.dumps(["stop", name]).encode() + b"\n")
+        bridge.handle_request()
+        with client.makefile("rb") as stream:
+            reply = stream.readline()
+        assert reply.endswith(b"\n")
+        assert "timed out; check status" in json.loads(reply)["error"]
 
 
 def test_foreground_server(endpoint, foreground):
