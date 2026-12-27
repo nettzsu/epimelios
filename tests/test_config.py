@@ -7,6 +7,10 @@ import pytest
 from epimelios import config, core, server
 
 
+def test_default_socket():
+    assert config.endpoint() == "/run/epimelios/bridge.sock"
+
+
 def test_client_only_needs_socket(tmp_path, monkeypatch):
     for key in ("UID", "CWD", "AGY", "HC"):
         monkeypatch.delenv(f"EPIMELIOS_{key}")

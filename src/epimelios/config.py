@@ -46,7 +46,7 @@ def _setting(env, key, default=None):
 
 
 def endpoint():
-    return _setting("EPIMELIOS_SOCKET", "socket", "/run/epimelios.sock")
+    return _setting("EPIMELIOS_SOCKET", "socket", "/run/epimelios/bridge.sock")
 
 
 def is_owner():
