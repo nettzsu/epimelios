@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## [0.2.1] - 2026-12-27
+
+### Fixed
+
+- A failed `hc attach` no longer releases a newer takeover. Once `hc` starts,
+  use `epimelios release` to hand control back, even if the connection drops.
+- Bridge requests now share one timeout across all `hc` calls. Interrupted
+  replies tell you to check the session before retrying. Timeout errors no
+  longer include prompt text.
+- The default socket is now `/run/epimelios/bridge.sock`, matching the setup
+  guide and NixOS module. Explicit socket paths still take precedence.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added
