@@ -1,0 +1,219 @@
+import logging
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+from pathlib import Path
+from tempfile import mkdtemp
+from uuid import uuid4
+
+from hermes_cli import kanban_db as kb
+from hermes_cli.kanban_db_connect import connect_closing
+from hermes_cli.kanban_db_workspace import resolve_workspace, set_workspace_path
+from hermes_cli.profiles_run_elsewhere import profile_exists_here
+
+from epimelios import executor
+
+log = logging.getLogger(__name__)
+BOARD = "herdr"
+AGENT = "antigravity"
+
+
+class BackendUnavailable(RuntimeError):
+    """No card has been claimed. Safe to retry later."""
+
+
+class AttemptFailed(RuntimeError):
+    """Attempt requires attention; never automatically replay it."""
+
+
+def run_once():
+    """Handle at most one ready card on the dedicated board."""
+    if not kb.board_exists(BOARD):
+        raise RuntimeError("Create the herdr board first")
+    if profile_exists_here(AGENT) or profile_exists_here("human"):
+        raise RuntimeError("Reserve antigravity and human for non-profile assignees")
+    with kb.scoped_current_board(BOARD), connect_closing(board=BOARD) as conn:
+        for card in kb.list_tasks(conn, status="ready", assignee=AGENT):
+            try:
+                executor.check_ready(os.environ.get("EPIMELIOS_KANBAN_MODE", "bridge"))
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                raise BackendUnavailable(f"Cannot reach backend: {exc}") from exc
+            token = f"epimelios:{uuid4().hex}"
+            task = kb.claim_task(
+                conn, card.id, claimer=token, expect_assignee=AGENT, ttl_seconds=900
+            )
+            if task is None:
+                continue
+            if task.current_run_id is None or task.claim_lock != token:
+                raise RuntimeError("Hermes did not return an owned run")
+            if not run(Claim(conn, task, token)):
+                raise AttemptFailed(f"Check card {task.id} and its exchange directory")
+            return True
+    return False
+
+
+class Claim:
+    def __init__(self, conn, task, token):
+        self.conn = conn
+        self.task = task
+        self.task_id = task.id
+        self.run_id = task.current_run_id
+        self.token = token
+
+    def assignment(self):
+        text = f"{self.task.title}\n\n{self.task.body or ''}\n"
+        # Do not share unrelated profile history or other tasks with the agent.
+        for run in reversed(
+            kb.list_runs(self.conn, self.task_id, include_active=False)
+        ):
+            if run.outcome == "review_requested":
+                break
+            if run.outcome == "changes_requested":
+                return text + f"\nReviewer requested changes:\n{run.summary}\n"
+        return text
+
+    def prepare(self):
+        expected = kb.workspaces_root(board=BOARD) / self.task_id
+        if (
+            self.task.workspace_kind != "scratch"
+            or (self.task.workspace_path and Path(self.task.workspace_path) != expected)
+            or expected.is_symlink()
+        ):
+            raise RuntimeError("Use a managed scratch workspace")
+        workspace = resolve_workspace(self.task, board=BOARD)
+        set_workspace_path(self.conn, self.task_id, workspace)
+        return workspace
+
+    def heartbeat(self, note):
+        log.debug("%s: %s", self.task_id, note)
+        return kb.heartbeat_claim(
+            self.conn, self.task_id, claimer=self.token, ttl_seconds=900
+        )
+
+    def block(self, reason):
+        return kb.block_task(
+            self.conn, self.task_id, reason=reason, expected_run_id=self.run_id
+        )
+
+    def request_review(self, summary, *, reviewer, metadata):
+        self.previous = {
+            item.id for item in kb.list_attachments(self.conn, self.task_id)
+        }
+        return kb.request_review(
+            self.conn,
+            self.task_id,
+            summary=summary,
+            reviewer=reviewer,
+            metadata=metadata,
+            expected_run_id=self.run_id,
+        )
+
+    def verified(self, report):
+        root = kb.task_attachments_dir(self.task_id, board=BOARD)
+        for item in kb.list_attachments(self.conn, self.task_id):
+            path = Path(item.stored_path)
+            if (
+                item.id not in self.previous
+                and item.uploaded_by == "kanban_request_review"
+                and path.parent == root
+                and re.fullmatch(r"result(?:_\d+)?\.md", path.name)
+                and not path.is_symlink()
+                and path.is_file()
+                and path.stat().st_size == len(report)
+                and path.read_bytes() == report
+            ):
+                return True
+        return False
+
+    def warn(self):
+        kb.add_comment(
+            self.conn,
+            self.task_id,
+            "epimelios",
+            f"Run {self.run_id}: report delivery unverified. Inspect task-{self.task_id}/result.md before approving.",
+        )
+
+
+class ClaimLost(Exception):
+    pass
+
+
+def run(claim):
+    try:
+        return _review(claim)
+    except ClaimLost:
+        log.warning("Claim lost for %s; inspect session before retrying", claim.task_id)
+        return False
+    except sqlite3.Error:
+        log.exception(
+            "Kanban unavailable for %s; leaving attempt intact", claim.task_id
+        )
+        return False
+
+
+def _review(claim):
+    def progress(session, state):
+        if not claim.heartbeat(f"{session}: {state}"):
+            raise ClaimLost
+
+    try:
+        if not claim.heartbeat("Preparing Antigravity session"):
+            return False
+        if not re.fullmatch(r"[a-zA-Z0-9_-]+", claim.task_id):
+            raise ValueError("Invalid task ID")
+        folder = Path(os.environ["HERDR_KANBAN_DIR"]) / f"task-{claim.task_id}"
+        workspace = claim.prepare()
+        result = executor.execute(
+            claim.assignment(),
+            directory=folder,
+            agent_uid=int(os.environ["HERDR_AGENT_UID"]),
+            progress=progress,
+            mode=os.environ.get("EPIMELIOS_KANBAN_MODE", "bridge"),
+        )
+        artifact = Path(mkdtemp(dir=workspace, prefix="review-")) / "result.md"
+        artifact.write_bytes(result.report)
+        accepted = claim.request_review(
+            "Antigravity review finished. Check the report before approving.",
+            reviewer="human",
+            metadata={
+                "artifacts": [str(artifact)],
+                "session": result.session,
+                "turn": result.turn,
+            },
+        )
+    except executor.ExistingAttempt:
+        claim.block(f"Inspect the previous attempt at {folder} before retrying.")
+        return False
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        RuntimeError,
+        subprocess.SubprocessError,
+    ) as exc:
+        reason = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
+        claim.block(
+            f"Antigravity: {reason}. Check task-{claim.task_id}/session before retrying."
+        )
+        return False
+    if not accepted:
+        log.warning("Review rejected for %s; retained %s", claim.task_id, folder)
+        claim.block(f"Review rejected. Inspect {folder} before retrying.")
+        return False
+    try:
+        verified = claim.verified(result.report)
+    except (OSError, sqlite3.Error):
+        log.exception("Failed to read attachment for %s", claim.task_id)
+        verified = False
+    if not verified:
+        log.error("Report unverified for %s; retained %s", claim.task_id, folder)
+        claim.warn()
+        return False
+    try:
+        shutil.rmtree(folder)
+    except OSError:
+        log.exception("Cannot clean up %s after review", folder)
+    return True

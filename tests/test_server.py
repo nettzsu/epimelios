@@ -173,3 +173,8 @@ def test_foreground_requires_owner(monkeypatch):
     monkeypatch.delenv("EPIMELIOS_UID")
     with pytest.raises(ValueError, match="owner only"):
         server.listen()
+
+
+def test_busy_lock_is_distinct(endpoint, foreground):
+    with core.session_lock(wait=True), pytest.raises(BlockingIOError):
+        server.request(["status", "agy-123456abcdef"])

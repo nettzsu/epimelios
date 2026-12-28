@@ -64,3 +64,9 @@ epimelios release agy-a1b2c3d4e5f6
 ```
 
 When you're done, ask Hermes to stop the session.
+
+## Kanban
+
+The [Hermes Kanban worker](integrations/hermes/kanban/README.md) picks up
+Antigravity cards and attaches reports for human review. Run it alongside
+Hermes, through the bridge or directly as the Herdr owner.

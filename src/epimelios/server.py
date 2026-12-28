@@ -26,6 +26,8 @@ def _reply(stream):
             return {"result": core.manage(request)}
     except subprocess.TimeoutExpired:
         return {"error": "hc timed out; check status before retrying"}
+    except BlockingIOError as exc:
+        return {"error": str(exc), "code": "busy"}
     except (ValueError, OSError) as exc:
         return {"error": str(exc)}
 
@@ -111,5 +113,8 @@ def request(args):
             )
         reply = json.loads(data)
         if "error" in reply:
+            # 0.2.1 only returned the string representation of EAGAIN.
+            if reply.get("code") == "busy" or reply["error"].startswith("[Errno 11] "):
+                raise BlockingIOError(reply["error"])
             raise ValueError(reply["error"])
         return reply["result"]

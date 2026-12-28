@@ -31,3 +31,6 @@ Issues = "https://github.com/nettzsu/epimelios/issues"
 
 [dependency-groups]
 dev = ["pytest>=9"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
