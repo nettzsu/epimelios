@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.3.1] - 2026-12-28
+
 ### Changed
 
 - The Kanban worker now leaves reviewer selection to Hermes. New tasks stay
