@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## [0.4.0] - 2026-12-28
+
+### Added
+
+- Run interactive sessions and Kanban reviews without a bridge when Hermes
+  runs as the Herdr owner. Set `EPIMELIOS_MODE=direct` or `mode = "direct"`
+  in the configuration file. See the [setup guide](docs/setup.md).
+- Check the connection with `epimelios doctor`. Add `--kanban` to check the
+  worker settings and board without claiming a task.
+
+### Changed
+
+- `epimelios ls` now uses the configured mode even for the owner. The default
+  is still `bridge`. A failed connection never switches to direct mode.
+- `EPIMELIOS_KANBAN_MODE` still overrides the shared mode for Kanban.
+
 ## [0.3.1] - 2026-12-28
 
 ### Changed
