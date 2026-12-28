@@ -1,0 +1,21 @@
+[Unit]
+Description=epimelios bridge for UID %i
+Requires=user@%i.service
+After=user@%i.service
+
+[Service]
+User=%i
+Group=epimelios
+Environment=XDG_RUNTIME_DIR=/run/user/%i
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/%i/bus
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+RuntimeDirectory=epimelios
+RuntimeDirectoryMode=0750
+UMask=0077
+NoNewPrivileges=yes
+ExecStart=/opt/epimelios/bin/epimelios serve
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target

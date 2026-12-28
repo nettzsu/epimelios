@@ -78,11 +78,19 @@ jobs:
           uv build --wheel
           uv pip install --no-index dist/*.whl
 
+      - name: Verify the bridge service without starting it
+        run: |
+          root=$(mktemp -d)
+          install -Dm644 systemd/epimelios@.service "$root/etc/systemd/system/epimelios@.service"
+          install -Dm755 .venv/bin/epimelios "$root/opt/epimelios/bin/epimelios"
+          systemd-analyze verify --root="$root" --recursive-errors=no epimelios@1000.service
+
       - name: Test installed package
         run: |
           source .venv/bin/activate
           cd "$RUNNER_TEMP"
           epimelios --version
+          epimelios doctor --help
           epimelios serve --help
           epimelios kanban --help
           python -c "from importlib.util import find_spec; assert find_spec('epimelios.kanban')"

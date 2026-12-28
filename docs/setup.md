@@ -17,15 +17,13 @@ Install with [uv](https://docs.astral.sh/uv/getting-started/installation/)
 ```sh
 uv tool install git+https://github.com/nettzsu/epimelios.git
 export EPIMELIOS_MODE=direct
-export EPIMELIOS_UID="$(id -u)"
-export EPIMELIOS_CWD="$PWD"
 epimelios doctor
 ```
 
-Start Hermes from this shell so it inherits the settings. For a service,
-set the same variables in its environment, using the numeric UID and an
-absolute project path. Use the same private `XDG_RUNTIME_DIR` for Hermes
-and your shell so they see the same Herdr sessions.
+Start Hermes in this shell. New sessions use your UID and the directory
+where you run `epimelios start`. To stay in one project even when Hermes
+changes directories, set `export EPIMELIOS_CWD="$PWD"` before starting it.
+Use the same private `XDG_RUNTIME_DIR` for Hermes and your shell.
 
 Direct mode runs with your permissions. Taking over a session pauses
 epimelios, but it doesn't prevent other programs under your account from
@@ -33,40 +31,50 @@ accessing Herdr. Continue to [Connect Hermes](#connect-hermes).
 
 ## Separate accounts
 
-The owner runs `epimelios serve`. Hermes sends requests over a Unix socket.
-Only the owner needs `hc` and `agy`. Install the CLI under **both** accounts:
+The bridge runs as the owner. Hermes connects over a Unix socket. These
+steps use `alex` (UID `1000`) for the owner and `hermes` for the client.
+Substitute your accounts and an existing project path. Use one bridge per host.
+
+**1. Install the CLI once** on a systemd host with Git, Python 3.11+ and the
+Python `venv` module. From a clean directory, fetch the release:
 
 ```sh
-uv tool install git+https://github.com/nettzsu/epimelios.git
-epimelios --version
+git clone --branch v0.4.0 --depth 1 https://github.com/nettzsu/epimelios.git
+cd epimelios
+sudo python3 -m venv /opt/epimelios
+sudo /opt/epimelios/bin/pip install .
+sudo ln -s /opt/epimelios/bin/epimelios /usr/local/bin/epimelios
+sudo install -d -m 755 /etc/epimelios
 ```
 
-As root, create `/etc/epimelios/config.toml`. Use the owner's numeric UID
-(`id -u` in the owner's shell) and an existing project directory. Make the
-file readable by both accounts but writable only by root.
+**2. Create `/etc/epimelios/config.toml`** as root, readable by both users.
+Check the UID with `id -u alex`. If `hc` or `agy` isn't on the service's
+`PATH` (`/usr/local/bin:/usr/bin:/bin`), add its absolute path under
+`[programs]` as shown in the [settings table](#troubleshooting).
 
 ```toml
 uid = 1000
 workdir = "/home/alex/projects"
 ```
 
-### Run the bridge in a terminal
-
-In the owner's shell, replace `hermes` with the private group of the Hermes
-account. Only trusted clients should belong to this group.
+**3. Enable the [service](../systemd/epimelios@.service).** The number after
+`@` must match `uid` above. The `epimelios` group grants access to the
+bridge. Add only the trusted Hermes account.
 
 ```sh
-sudo install -d -o "$(id -un)" -g hermes -m 2750 /run/epimelios
-epimelios serve
+sudo groupadd --system epimelios
+sudo usermod -aG epimelios hermes
+sudo loginctl enable-linger alex
+sudo install -m 644 systemd/epimelios@.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now epimelios@1000.service
+systemctl is-active epimelios@1000.service
 ```
 
-Leave the terminal open. The first command prepares the socket directory
-for this boot. The socket inherits the group so Hermes can connect without
-being able to replace it. Don't share the owner's `XDG_RUNTIME_DIR`.
-
-In another shell **as the Hermes user**, run `epimelios doctor`. Restart
-`serve` after changing its configuration. It removes its socket on normal
-shutdown and refuses to overwrite an existing path.
+systemd creates `/run/epimelios` whenever it starts the bridge. Restart
+Hermes to pick up group membership and make sure `/usr/local/bin` is on
+its `PATH`. Run `epimelios doctor` as the Hermes user in a fresh session.
+After editing the configuration, restart `epimelios@1000.service`.
 
 Continue to [Connect Hermes](#connect-hermes).
 
@@ -131,8 +139,8 @@ override the corresponding keys:
 | TOML key | Environment | Default |
 | --- | --- | --- |
 | `mode` | `EPIMELIOS_MODE` | `bridge` |
-| `uid` | `EPIMELIOS_UID` | Required for owner operations |
-| `workdir` | `EPIMELIOS_CWD` | Required to start sessions |
+| `uid` | `EPIMELIOS_UID` | Current UID in direct mode; required for `serve` |
+| `workdir` | `EPIMELIOS_CWD` | Current directory in direct mode; required for bridge launches |
 | `socket` | `EPIMELIOS_SOCKET` | `/run/epimelios/bridge.sock` |
 | `programs.hc` | `EPIMELIOS_HC` | Search `PATH` |
 | `programs.agy` | `EPIMELIOS_AGY` | Search `PATH` |
