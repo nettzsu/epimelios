@@ -8,7 +8,11 @@
 
 - Run interactive sessions and Kanban reviews without a bridge when Hermes
   runs as the Herdr owner. Set `EPIMELIOS_MODE=direct` or `mode = "direct"`
-  in the configuration file. See the [setup guide](docs/setup.md).
+  in the configuration file. Direct mode uses your UID and current directory.
+- The Kanban worker creates a private `.epimelios-reviews` directory in direct
+  mode. With the bridge, it can read the owner UID from the shared configuration.
+- On Linux, the [systemd service](systemd/epimelios@.service) starts the bridge
+  at boot and creates its socket directory. See the [setup guide](docs/setup.md).
 - Check the connection with `epimelios doctor`. Add `--kanban` to check the
   worker settings and board without claiming a task.
 
