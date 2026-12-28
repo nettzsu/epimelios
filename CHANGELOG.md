@@ -6,9 +6,10 @@
 
 ### Added
 
-- Run `epimelios kanban` to pick up one Antigravity review task from Hermes
-  Kanban, or add `--watch` to keep processing cards. The worker attaches a
-  Markdown report for human review and includes requested changes on resubmission.
+- `epimelios kanban` processes one ready task assigned to `antigravity` on
+  the `herdr` board. Add `--watch` to keep checking for tasks. The worker
+  attaches a Markdown report for human review. If you request changes and
+  resubmit the task, Antigravity gets your feedback with the next prompt.
 - The worker pauses on `epimelios take`, keeps the card claimed for up to
   15 minutes and resumes on `epimelios release` without resending the prompt.
 - Run reviews from Python with `epimelios.executor.execute`. Both the worker

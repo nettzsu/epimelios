@@ -1,8 +1,11 @@
 # Setup
 
-Run Hermes under a separate account on the same host. The session owner
-runs the bridge and signs in to Antigravity. Only the owner needs `hc` and
-`agy`.
+Use the bridge when Hermes and Herdr run under different accounts on the
+same host. The Herdr owner runs the bridge and signs in to Antigravity.
+Only the owner needs `hc` and `agy`.
+
+If you only need Kanban and Hermes runs as the Herdr owner, skip the bridge
+and [set up the worker in direct mode](../integrations/hermes/kanban/README.md#direct-mode).
 
 ## Manual installation
 
@@ -20,7 +23,7 @@ epimelios --version
 ### Configure the bridge
 
 Install [herdr-core](https://herdr.dev/core/) and Antigravity. Make sure the
-server can find `hc` and `agy` on `PATH`. Run `agy` as the owner to sign in.
+bridge can find `hc` and `agy` on `PATH`. Run `agy` as the owner to sign in.
 
 As the session owner, create the socket directory after each boot. Replace
 `hermes` with the Hermes account's private group if it differs:
@@ -57,8 +60,9 @@ Run this in the foreground as the session owner, not as root:
 epimelios serve
 ```
 
-Run `epimelios ls` **as the Hermes account** to check the connection. An
-empty list is normal. The owner's `ls` talks directly to `hc`.
+Check the connection by running `epimelios ls` as the Hermes user. An empty
+list is normal. Running it as the owner bypasses the bridge and queries `hc`
+directly.
 
 Restart the server after configuration changes. It removes the socket on
 normal shutdown and never overwrites an existing path.

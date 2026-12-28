@@ -15,12 +15,12 @@ unavailable, report the error rather than switching to direct `hc` access.
 3. Run `epimelios send <NAME> <TEXT>`. Pass one quoted line of plain text
    with the task, working directory and acceptance criteria. Do not send
    secrets, shell escapes or slash commands.
-4. `send` returns before the reply. Check status again for a new turn and
-   completion. If a send times out, check the session before retrying.
-   If blocked on approval, ask the owner to intervene.
-5. Use `epimelios read <NAME>` to inspect the last 40 terminal lines. Check
-   the actual result before reporting success. `done` permits reading,
-   not another send.
+4. `send` returns before Antigravity replies. Wait for `turn` to advance and
+   `status.state` to reach `done`. If `send` times out, check whether the
+   prompt arrived before retrying. If Antigravity needs approval, ask the owner.
+5. Run `epimelios read <NAME>` to inspect the last 40 terminal lines. Verify
+   the result before reporting success. Wait for `idle` before sending another
+   prompt.
 
 ## Hand control back
 

@@ -1,12 +1,126 @@
-# hermes-kanban-herdr
+# Hermes Kanban worker
 
-Route `ready` cards assigned to `antigravity` on the `herdr` board to an
-interactive Antigravity session through [epimelios](https://github.com/nettzsu/epimelios).
-The worker attaches `result.md` and requests human review. It never approves its own work.
+Assign a task on the `herdr` board to `antigravity`. Once the task is
+`ready`, the worker opens an Antigravity session and sends the title and
+body. It attaches the report as `result.md` and moves the task to `review`
+with `human` as the assignee. You decide whether to approve it. If you
+request changes and resubmit the task, the next prompt includes your latest
+feedback. The prompt excludes other tasks and profile history.
 
-The executor is a Python module, not a dispatcher. It needs Python 3.11+ and
-the `epimelios` package, but no Hermes installation. Pass an unused absolute
-path under a shared directory and the UID of the account running Antigravity:
+Use a trusted board and working directory. The prompt asks Antigravity to
+review files without changing them, but it doesn't prevent writes.
+
+## Connect to Hermes
+
+The wheel and Nix package both include `epimelios kanban`. Only this command
+requires Hermes. It works with upstream Hermes without a gateway plugin.
+
+If Hermes and epimelios share a Python environment, no interpreter setting is
+needed. Otherwise set `EPIMELIOS_HERMES_PYTHON` to the absolute path of the
+Python executable inside the Hermes environment, not the `hermes` command.
+For example, with a Hermes virtualenv at `$HOME/.hermes/hermes-agent/venv`:
+
+```sh
+export EPIMELIOS_HERMES_PYTHON="$HOME/.hermes/hermes-agent/venv/bin/python"
+"$EPIMELIOS_HERMES_PYTHON" -I -c 'from hermes_cli import kanban_db'
+```
+
+The worker runs the specified interpreter with `-I`, so it ignores
+`PYTHONPATH`. Choose an environment without a conflicting epimelios install.
+On Nix, use the Python environment that contains Hermes.
+
+Set `HERMES_HOME` to the home that owns the board. For a first test, use a
+disposable home. Keep the Hermes dispatcher running to handle dependencies
+and recover stale claims.
+
+Use `antigravity` and `human` as assignee names only. Don't create Hermes
+profiles with those names on any host that dispatches work from this board.
+Hermes skips tasks without a matching profile. The worker refuses to start
+if it finds either profile locally.
+
+## Configure the worker
+
+Choose a managed `scratch` workspace for each task. The worker blocks other
+workspace types. Antigravity runs in the working directory configured for
+epimelios, not in the scratch workspace.
+
+Set `HERDR_AGENT_UID` to the numeric UID running Antigravity. Create a private
+exchange directory inside the Antigravity working directory and set
+`HERDR_KANBAN_DIR` to its absolute path.
+Export the variables in the shell that starts the worker.
+
+### Bridge mode (default)
+
+[Set up the bridge](../../../docs/setup.md) as the Herdr owner. Give the worker
+access to the socket (`EPIMELIOS_SOCKET` overrides the configured path).
+Both accounts need access to the exchange directory and any new files created
+there. If the bridge is unavailable, the worker waits or exits rather than
+switching to direct mode.
+
+### Direct mode
+
+Run Hermes as the Herdr owner with `hc` and `agy` on `PATH`. From the directory
+you want Antigravity to work in, run:
+
+```sh
+export EPIMELIOS_KANBAN_MODE=direct
+export EPIMELIOS_UID=$(id -u)
+export HERDR_AGENT_UID=$(id -u)
+export EPIMELIOS_CWD="$PWD"
+```
+
+You don't need a socket or a bridge process. Use the same configuration and
+private `XDG_RUNTIME_DIR` for `take` and `release`. Taking over pauses the
+worker but can't isolate processes running under the same account.
+
+## Submit a task
+
+Create the board once, then submit a task and start the worker:
+
+```sh
+hermes kanban boards create herdr
+hermes kanban --board herdr create "Review the README" --assignee antigravity --workspace scratch
+epimelios kanban --watch
+```
+
+Without `--watch`, the worker handles at most one card and exits. With it,
+the worker processes one at a time and polls every five seconds when idle.
+Open the task assigned to `human` to read `result.md`.
+
+## Takeover and recovery
+
+Use `epimelios take <NAME>` with the name in `task-<card-id>/session`.
+While you have control, the task stays `running` and the worker renews the
+claim. Detaching alone won't resume the worker. Run `epimelios release <NAME>`.
+The worker waits for the original turn and stops for inspection if the turn
+counter jumps. Other Hermes workers can keep processing tasks.
+
+Each attempt gets five minutes, including up to two minutes waiting for help
+in `blocked`. Manual control pauses that timer for up to 15 minutes total
+per attempt.
+
+The worker checks the backend before claiming a card. An unavailable backend
+leaves queued work untouched. A one-shot run exits 1 on failure. `--watch`
+waits 30 seconds after a failed attempt or availability check before checking
+the queue again. The worker retries reads if the backend is busy. It never
+retries a launch or resends a prompt.
+
+After an interruption, inspect the task and `task-<card-id>/` in the exchange.
+An empty `session` file can mean the session started but the reply got lost.
+Check `epimelios ls` and the worker logs. Close any leftover session and move
+the attempt directory aside before unblocking the task.
+
+If Hermes rejects the review, the worker blocks the task only if it still
+owns the run. If Hermes accepts the review but the worker can't verify an
+exact copy of `result.md` on the task, it keeps the exchange directory and
+posts a warning. Check the original report before approving the task.
+
+## Run a review from Python
+
+You can call `execute()` without Hermes. Install epimelios with Python 3.11+
+and pass an unused absolute path under the exchange directory and the UID of
+the account running Antigravity. For direct access, pass `mode="direct"` to
+`execute()`; only the Kanban worker reads `EPIMELIOS_KANBAN_MODE`.
 
 ```python
 import os
@@ -24,97 +138,10 @@ print(result.report.decode("utf-8"))
 The caller removes the directory after accepting the report. An interrupted
 run may leave a live session. Inspect `session` before retrying.
 
-## Hermes worker
-
-The wheel and Nix package include the worker. Hermes is optional for all other
-commands. Run `epimelios kanban --help` to check your installation. No gateway
-plugin, checkout or patched Hermes build is needed to run it.
-
-If Hermes and epimelios share a Python environment, no interpreter setting is
-needed. Otherwise set `EPIMELIOS_HERMES_PYTHON` to the absolute path of the
-Python executable **inside the Hermes environment**, not the `hermes` command.
-For example, with a Hermes virtualenv at `$HOME/.hermes/hermes-agent/venv`:
-
-```sh
-export EPIMELIOS_HERMES_PYTHON="$HOME/.hermes/hermes-agent/venv/bin/python"
-"$EPIMELIOS_HERMES_PYTHON" -I -c 'from hermes_cli import kanban_db'
-```
-
-The worker uses isolated Python (`-I`), not `PYTHONPATH`. Pick an interpreter
-without a conflicting epimelios installation. On Nix, use the Python environment
-containing the Hermes package, not the bare interpreter.
-
-Tested with upstream `666a61ed`. The worker calls internal Hermes Python APIs,
-so rerun the integration tests before upgrading. Keep the same `HERMES_HOME`
-as the board. Start with a disposable home and trusted cards only. Read-only
-review is a prompt instruction, not a filesystem restriction.
-
-Reserve `antigravity` and `human` as **non-profile** names on every dispatcher
-sharing this board. Stock Hermes skips missing profiles. The worker refuses to
-start if either name resolves to a local profile. Only `ready` cards assigned
-to `antigravity` on `herdr` are eligible. Use managed scratch workspaces;
-other workspace types are blocked. The agent receives the title, body and, on
-resubmission, the latest requested changes. It does not get the rest of the
-board or the profile's activity history.
-
-Set `HERDR_AGENT_UID` to the numeric UID running Antigravity. Create a private
-exchange directory inside the Antigravity working directory and set
-`HERDR_KANBAN_DIR` to its absolute path. Choose one mode:
-
-- **Bridge** (default): run `epimelios serve` as the owner. Give the worker
-  access to the configured socket (`EPIMELIOS_SOCKET` to override). Both accounts
-  need access to the exchange, including inherited permissions on new files.
-- **Direct**: run Hermes as the Herdr owner with `hc` and `agy` available.
-  Set `EPIMELIOS_KANBAN_MODE=direct`, `EPIMELIOS_UID=$(id -u)` and
-  `HERDR_AGENT_UID=$(id -u)`. Set `EPIMELIOS_CWD` to the absolute working
-  directory. Use the same configuration and private `XDG_RUNTIME_DIR` for
-  `take` and `release`. No socket or server is needed. Takeover coordinates
-  access but cannot isolate processes running as the same user.
-
-Export the settings above. Create the board once,
-then submit a card and start the worker:
-
-```sh
-hermes kanban boards create herdr
-hermes kanban --board herdr create "Review the README" --assignee antigravity --workspace scratch
-epimelios kanban --watch
-```
-
-Without `--watch`, the worker handles at most one card and exits. With it,
-the worker processes one at a time and polls every five seconds when idle.
-Keep the normal Hermes dispatcher for dependencies and stale claim recovery.
-Inspect the `result.md` attachment on the `review` card assigned to `human`.
-
-Antigravity runs in the configured working directory, not the Kanban
-workspace. The adapter never
-falls back to direct mode. Standalone callers pass `mode="direct"` to
-`execute()` instead of setting `EPIMELIOS_KANBAN_MODE`.
-
-### Takeover and recovery
-
-Use `epimelios take` with the name in `task-<card-id>/session`. Detaching
-alone does not release the session. While you have control, the card stays
-`running` and the worker renews the claim. Use `epimelios release` to resume.
-The worker waits for the original turn, never resends the prompt, and stops
-for inspection if the turn counter jumps. The five-minute execution budget
-excludes up to 15 minutes of manual control per attempt. An agent stuck in
-`blocked` gets up to two minutes for intervention within the execution budget.
-A paused card occupies this worker, not other Hermes workers.
-
-The worker checks the backend before claiming a card. An unavailable backend
-leaves queued work untouched. A one-shot run exits 1 on failure. `--watch`
-waits 30 seconds after a failed attempt or availability check before checking
-the queue again. Only busy reads are retried, never a launch or prompt.
-
-On an interruption, inspect the card and `task-<card-id>/` in the exchange.
-If `session` is empty, check `epimelios ls` and the worker logs: a lost start
-reply does not prove that no session started. Resolve any live session and
-move the attempt aside before unblocking. A rejected review is blocked only
-if the worker still owns the run. If Hermes accepted the review but the new
-attachment cannot be verified byte-for-byte, the worker keeps the exchange
-and warns on the card. Check the original report before approval.
-
 ## Tests
+
+The worker uses internal Hermes APIs. We tested it against upstream commit
+`666a61ed`. Run the integration tests before upgrading Hermes.
 
 From the repository root, run `uv run --locked pytest tests` for the core.
 Using the same Python environment as the worker, run:
