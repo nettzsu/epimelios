@@ -32,8 +32,8 @@ def run_once():
     """Handle at most one ready card on the dedicated board."""
     if not kb.board_exists(BOARD):
         raise RuntimeError("Create the herdr board first")
-    if profile_exists_here(AGENT) or profile_exists_here("human"):
-        raise RuntimeError("Reserve antigravity and human for non-profile assignees")
+    if profile_exists_here(AGENT):
+        raise RuntimeError("The antigravity assignee must not be a Hermes profile")
     with kb.scoped_current_board(BOARD), connect_closing(board=BOARD) as conn:
         for card in kb.list_tasks(conn, status="ready", assignee=AGENT):
             try:
@@ -97,7 +97,7 @@ class Claim:
             self.conn, self.task_id, reason=reason, expected_run_id=self.run_id
         )
 
-    def request_review(self, summary, *, reviewer, metadata):
+    def request_review(self, summary, *, metadata):
         self.previous = {
             item.id for item in kb.list_attachments(self.conn, self.task_id)
         }
@@ -105,7 +105,6 @@ class Claim:
             self.conn,
             self.task_id,
             summary=summary,
-            reviewer=reviewer,
             metadata=metadata,
             expected_run_id=self.run_id,
         )
@@ -176,7 +175,6 @@ def _review(claim):
         artifact.write_bytes(result.report)
         accepted = claim.request_review(
             "Antigravity review finished. Check the report before approving.",
-            reviewer="human",
             metadata={
                 "artifacts": [str(artifact)],
                 "session": result.session,

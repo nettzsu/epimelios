@@ -69,7 +69,7 @@ When you're done, ask Hermes to stop the session.
 
 The [Hermes Kanban worker](integrations/hermes/kanban/README.md) picks up
 `ready` tasks assigned to `antigravity` on the `herdr` board. It attaches
-`result.md` to each task and assigns the task to `human` for review.
+`result.md` to each task and moves it to `review`.
 
 Run `epimelios kanban --watch` alongside Hermes, either through the bridge
 or directly as the Herdr owner.

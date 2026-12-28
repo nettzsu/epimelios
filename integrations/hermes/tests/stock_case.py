@@ -52,6 +52,11 @@ with (
         assert kanban.run_once()
         assert not kanban.run_once()
         launch.assert_called_once()
+        task = kb.get_task(c, tid)
+        assert (task.status, task.assignee) == ("review", "antigravity"), task
+        handoff = [e for e in kb.list_events(c, tid) if e.kind == "review_requested"]
+        assert handoff[0].payload["reviewer"] is None
+        disp.dispatch_once(c, board="herdr", spawn_fn=forbidden)
         reviewer = kb.claim_review_task(c, tid)
         assert kb.request_changes(
             c,
@@ -63,13 +68,14 @@ with (
         assert "Cite the broken link." in launch.call_args.args[0]
         assert len(kb.list_attachments(c, tid)) == 2
     task = kb.get_task(c, tid)
-    assert (task.status, task.assignee) == ("review", "human"), task
+    assert (task.status, task.assignee) == ("review", "antigravity"), task
     assert (
         kb.task_attachments_dir(tid, board="herdr") / "result.md"
     ).read_bytes() == b"Checked."
     assert kb.get_task(c, other).status == "ready"
     disp.dispatch_once(c, board="herdr", spawn_fn=forbidden)
     assert kb.get_task(c, tid).status == "review"
+    assert not kanban.run_once()
     race = create()
     first = kb.claim_task(c, race, claimer="first", ttl_seconds=10)
     owner = kanban.Claim(c, first, "first")
@@ -80,7 +86,7 @@ with (
     assert second.current_run_id != first.current_run_id
     assert not owner.heartbeat("lost")
     assert not owner.block("late failure")
-    assert not owner.request_review("late report", reviewer="human", metadata={})
+    assert not owner.request_review("late report", metadata={})
     assert kb.get_task(c, race).current_run_id == second.current_run_id
     wrong = kb.create_task(
         c,

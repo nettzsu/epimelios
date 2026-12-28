@@ -2,13 +2,18 @@
 
 ## Unreleased
 
+### Changed
+
+- The Kanban worker now leaves reviewer selection to Hermes. New tasks stay
+  assigned to `antigravity` when they first move to `review`.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added
 
 - `epimelios kanban` processes one ready task assigned to `antigravity` on
   the `herdr` board. Add `--watch` to keep checking for tasks. The worker
-  attaches a Markdown report for human review. If you request changes and
+  attaches a Markdown report to the task. If you request changes and
   resubmit the task, Antigravity gets your feedback with the next prompt.
 - The worker pauses on `epimelios take`, keeps the card claimed for up to
   15 minutes and resumes on `epimelios release` without resending the prompt.

@@ -17,7 +17,7 @@ uv tool install epimelios
 Follow the [setup guide](https://github.com/nettzsu/epimelios/blob/main/docs/setup.md)
 for the bridge. The optional [Hermes Kanban worker](https://github.com/nettzsu/epimelios/blob/main/integrations/hermes/kanban/README.md)
 can also run directly as the Herdr owner. Use `epimelios kanban --watch` to
-process Antigravity cards and attach reports for human review.
+process tasks assigned to `antigravity`, attach reports and move tasks to `review`.
 """ }
 license = "Apache-2.0"
 license-files = ["LICENSE"]

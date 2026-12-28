@@ -90,7 +90,7 @@ class Adapter(unittest.TestCase):
         self.claim.heartbeat.assert_called_with("agy-123456abcdef: working")
         self.claim.request_review.assert_called_once()
         review = self.claim.request_review.call_args.kwargs
-        self.assertEqual(review["reviewer"], "human")
+        self.assertNotIn("reviewer", review)
         self.assertEqual(review["metadata"]["turn"], 4)
         self.assertEqual(
             Path(review["metadata"]["artifacts"][0]).read_text(),
