@@ -23,13 +23,16 @@ def _load(path, *, optional):
     programs = data.pop("programs", {})
     if not isinstance(programs, dict):
         raise ValueError(f"{path}: expected a [programs] table")  # noqa: TRY004 - invalid file content
-    for key in data.keys() - {"uid", "workdir", "socket"}:
+    for key in data.keys() - {"uid", "workdir", "socket", "mode"}:
         raise ValueError(f"{path}: unknown setting {key}")
     for key in programs.keys() - {"hc", "agy"}:
         raise ValueError(f"{path}: unknown program {key}")
     settings = data | programs
     for key, value in settings.items():
-        if key == "uid":
+        if key == "mode":
+            if value not in ("bridge", "direct"):
+                raise ValueError(f"{path}: expected bridge or direct mode")
+        elif key == "uid":
             if type(value) is not int or value < 0:
                 raise ValueError(f"{path}: expected a non-negative integer for uid")
         elif not isinstance(value, str) or not os.path.isabs(value):
@@ -43,6 +46,16 @@ def _setting(env, key, default=None):
     path = Path(os.environ.get("EPIMELIOS_CONFIG", DEFAULT_CONFIG))
     data = _load(path, optional="EPIMELIOS_CONFIG" not in os.environ)
     return data.get(key, default)
+
+
+def mode(*, kanban=False):
+    if kanban and "EPIMELIOS_KANBAN_MODE" in os.environ:
+        value = os.environ["EPIMELIOS_KANBAN_MODE"]
+    else:
+        value = _setting("EPIMELIOS_MODE", "mode", "bridge")
+    if value not in ("bridge", "direct"):
+        raise ValueError("Expected bridge or direct mode")
+    return value
 
 
 def endpoint():

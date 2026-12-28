@@ -67,6 +67,15 @@ class Adapter(unittest.TestCase):
             plugin.run(self.claim)
         self.assertEqual(launch.call_args.kwargs["mode"], "direct")
 
+    def test_shared_direct_mode(self):
+        del os.environ["EPIMELIOS_KANBAN_MODE"]
+        with (
+            patch.dict(os.environ, EPIMELIOS_MODE="direct"),
+            patch.object(executor, "execute", side_effect=TimeoutError()) as launch,
+        ):
+            plugin.run(self.claim)
+        self.assertEqual(launch.call_args.kwargs["mode"], "direct")
+
     def test_expired_claim_does_not_launch(self):
         self.claim.heartbeat.return_value = False
         with patch.object(executor, "_bridge") as bridge:

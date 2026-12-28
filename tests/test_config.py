@@ -113,3 +113,26 @@ def test_explicit_config_must_exist(monkeypatch, tmp_path):
     monkeypatch.delenv("EPIMELIOS_SOCKET", raising=False)
     with pytest.raises(FileNotFoundError, match="absent.toml"):
         config.endpoint()
+
+
+def test_mode_precedence(monkeypatch):
+    config.DEFAULT_CONFIG.write_text('mode = "direct"')
+    assert config.mode() == config.mode(kanban=True) == "direct"
+    monkeypatch.setenv("EPIMELIOS_MODE", "bridge")
+    assert config.mode() == config.mode(kanban=True) == "bridge"
+    monkeypatch.setenv("EPIMELIOS_KANBAN_MODE", "direct")
+    assert config.mode() == "bridge"
+    assert config.mode(kanban=True) == "direct"
+
+
+@pytest.mark.parametrize("value", ["auto", "", "Direct"])
+def test_invalid_mode(monkeypatch, value):
+    monkeypatch.setenv("EPIMELIOS_MODE", value)
+    with pytest.raises(ValueError, match="mode"):
+        config.mode()
+
+
+def test_invalid_mode_in_file():
+    config.DEFAULT_CONFIG.write_text('mode = "auto"')
+    with pytest.raises(ValueError, match="mode"):
+        config.mode()

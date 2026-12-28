@@ -71,3 +71,45 @@ def test_kanban_uses_explicit_interpreter(monkeypatch):
     assert python == "/hermes/bin/python"
     assert args[:2] == [python, "-I"]
     assert args[-2:] == ["kanban", "--watch"]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["start"],
+        ["ls"],
+        ["status", "name"],
+        ["read", "name"],
+        ["send", "name", "hello world"],
+        ["stop", "name"],
+    ],
+)
+def test_direct_commands_use_lock(monkeypatch, args):
+    monkeypatch.setenv("EPIMELIOS_MODE", "direct")
+    monkeypatch.setattr(sys, "argv", ["epimelios", *args])
+    monkeypatch.setattr(server, "request", lambda _: pytest.fail("unexpected bridge"))
+    manage = Mock(return_value="")
+    monkeypatch.setattr(cli.core, "manage", manage)
+    with cli.core.session_lock(wait=False), pytest.raises(SystemExit):
+        cli.main()
+    manage.assert_not_called()
+    cli.main()
+    manage.assert_called_once_with(args)
+
+
+def test_direct_requires_owner(monkeypatch):
+    monkeypatch.setenv("EPIMELIOS_MODE", "direct")
+    monkeypatch.delenv("EPIMELIOS_UID")
+    monkeypatch.setattr(sys, "argv", ["epimelios", "start"])
+    monkeypatch.setattr(server, "request", lambda _: pytest.fail("unexpected bridge"))
+    monkeypatch.setattr(cli.core, "manage", lambda _: pytest.fail("unexpected hc"))
+    with pytest.raises(SystemExit, match="owner UID"):
+        cli.main()
+
+
+def test_bridge_ls_does_not_fall_back_for_owner(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["epimelios", "ls"])
+    monkeypatch.setattr(server, "request", Mock(side_effect=OSError("offline")))
+    monkeypatch.setattr(cli.core, "manage", lambda _: pytest.fail("unexpected hc"))
+    with pytest.raises(SystemExit, match="offline"):
+        cli.main()

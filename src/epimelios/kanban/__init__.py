@@ -13,7 +13,7 @@ from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.kanban_db_workspace import resolve_workspace, set_workspace_path
 from hermes_cli.profiles_run_elsewhere import profile_exists_here
 
-from epimelios import executor
+from epimelios import config, executor
 
 log = logging.getLogger(__name__)
 BOARD = "herdr"
@@ -37,7 +37,7 @@ def run_once():
     with kb.scoped_current_board(BOARD), connect_closing(board=BOARD) as conn:
         for card in kb.list_tasks(conn, status="ready", assignee=AGENT):
             try:
-                executor.check_ready(os.environ.get("EPIMELIOS_KANBAN_MODE", "bridge"))
+                executor.check_ready(config.mode(kanban=True))
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 raise BackendUnavailable(f"Cannot reach backend: {exc}") from exc
             token = f"epimelios:{uuid4().hex}"
@@ -169,7 +169,7 @@ def _review(claim):
             directory=folder,
             agent_uid=int(os.environ["HERDR_AGENT_UID"]),
             progress=progress,
-            mode=os.environ.get("EPIMELIOS_KANBAN_MODE", "bridge"),
+            mode=config.mode(kanban=True),
         )
         artifact = Path(mkdtemp(dir=workspace, prefix="review-")) / "result.md"
         artifact.write_bytes(result.report)

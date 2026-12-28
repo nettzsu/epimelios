@@ -20,12 +20,9 @@ def run_worker(watch):
     uid = os.environ.get("HERDR_AGENT_UID", "")
     if not uid.isascii() or not uid.isdecimal():
         raise ValueError("Set HERDR_AGENT_UID to a numeric UID")
-    mode = os.environ.get("EPIMELIOS_KANBAN_MODE", "bridge")
-    if mode == "direct":
-        if not config.is_owner() or os.getuid() != int(uid):
-            raise ValueError("Direct mode requires the configured owner UID")
-    elif mode != "bridge":
-        raise ValueError("Expected bridge or direct mode")
+    mode = config.mode(kanban=True)
+    if mode == "direct" and (not config.is_owner() or os.getuid() != int(uid)):
+        raise ValueError("Direct mode requires the configured owner UID")
     while True:
         try:
             processed = run_once()

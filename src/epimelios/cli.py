@@ -4,11 +4,15 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import config, core, server
+from . import config, core, executor, server
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(prog="epimelios", allow_abbrev=False)
+    parser = argparse.ArgumentParser(
+        prog="epimelios",
+        allow_abbrev=False,
+        epilog="Set EPIMELIOS_MODE to bridge (default) or direct (owner only).",
+    )
     parser.add_argument(
         "--version", action="store_true", help="show the installed version"
     )
@@ -19,7 +23,7 @@ def parse_args():
     worker = commands.add_parser(
         "kanban",
         help="run a Hermes Kanban review worker",
-        description="Run one ready Antigravity card on the herdr board. Set EPIMELIOS_HERMES_PYTHON to the absolute path of Hermes Python if installed separately.",
+        description="Review one ready task assigned to antigravity on the herdr board. Set EPIMELIOS_HERMES_PYTHON to the absolute path of Hermes Python if installed separately.",
         allow_abbrev=False,
     )
     worker.add_argument(
@@ -35,7 +39,7 @@ def parse_args():
         ("read", "print the last 40 terminal lines"),
         ("stop", "stop and remove a session"),
         ("take", "attach and take manual control (owner only)"),
-        ("release", "return control to the bridge (owner only)"),
+        ("release", "return control to automation (owner only)"),
     ):
         command = commands.add_parser(name, help=description, description=description)
         command.add_argument(
@@ -85,8 +89,6 @@ def main():
                 raise SystemExit(130) from None
         elif args.command == "serve":
             server.listen()
-        elif args.command == "ls" and config.is_owner():
-            print(core.manage(["ls"]))
         elif args.command in ("take", "release"):
             if not config.is_owner():
                 raise ValueError("owner only")
@@ -97,6 +99,7 @@ def main():
                 request.append(args.name)
             if args.command == "send":
                 request.append(args.text)
-            print(server.request(request))
+            send = executor.transport(config.mode())
+            print(send(*request))
     except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
         sys.exit(str(exc))

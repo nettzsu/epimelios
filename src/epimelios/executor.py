@@ -21,7 +21,7 @@ class ExistingAttempt(FileExistsError):
     """The exchange directory is still in use or awaits recovery."""
 
 
-def _transport(mode):
+def transport(mode):
     if mode == "bridge":
         return _bridge
     if mode != "direct":
@@ -33,7 +33,7 @@ def _transport(mode):
 
 def check_ready(mode):
     """Check transport and hc before a caller claims work."""
-    _read(_transport(mode), "ls")
+    _read(transport(mode), "ls")
 
 
 def execute(
@@ -47,7 +47,7 @@ def execute(
     """Run one review. The caller owns cleanup after accepting the report."""
     if mode == "direct" and os.getuid() != agent_uid:
         raise PermissionError("Direct mode requires the configured owner UID")
-    request = _transport(mode)
+    request = transport(mode)
     if not directory.is_absolute():
         raise ValueError("Expected an absolute exchange path")
     try:
