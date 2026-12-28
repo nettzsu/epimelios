@@ -3,8 +3,9 @@ name: epimelios
 description: Use when delegating to Antigravity through epimelios.
 ---
 
-Run `epimelios` on the host with the bridge installed. If the socket is
-unavailable, report the error rather than switching to direct `hc` access.
+Use `epimelios` in the configured environment. Run `epimelios doctor` to
+check connectivity. If the bridge is unavailable, report the error. Never
+switch modes or call `hc` to bypass a failed request.
 
 ## Delegate a task
 

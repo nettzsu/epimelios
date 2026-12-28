@@ -1,73 +1,74 @@
 # Setup
 
-Use the bridge when Hermes and Herdr run under different accounts on the
-same host. The Herdr owner runs the bridge and signs in to Antigravity.
-Only the owner needs `hc` and `agy`.
+Choose the account that will run Antigravity. This guide calls it the owner.
 
-If you only need Kanban and Hermes runs as the Herdr owner, skip the bridge
-and [set up the worker in direct mode](../integrations/hermes/kanban/README.md#direct-mode).
+- **Hermes runs as the owner:** use [direct mode](#one-account). No service or root access required.
+- **Hermes has its own Linux account:** use the [bridge](#separate-accounts) on the same host.
+- **NixOS with a separate Hermes account:** skip the manual steps and use the [NixOS module](#nixos-module).
 
-## Manual installation
+The owner needs [herdr-core](https://herdr.dev/core/) (`hc`) and Antigravity
+(`agy`, requires glibc). Run `agy` once as the owner to sign in.
 
-You need Python 3.11+, Git and [uv](https://docs.astral.sh/uv/getting-started/installation/).
-Antigravity requires glibc.
+## One account
 
-Install the CLI under both accounts. Check that the Hermes service can
-find `epimelios` on its `PATH`:
+Install with [uv](https://docs.astral.sh/uv/getting-started/installation/)
+(Python 3.11+ and Git). From the project you want Antigravity to work in:
+
+```sh
+uv tool install git+https://github.com/nettzsu/epimelios.git
+export EPIMELIOS_MODE=direct
+export EPIMELIOS_UID="$(id -u)"
+export EPIMELIOS_CWD="$PWD"
+epimelios doctor
+```
+
+Start Hermes from this shell so it inherits the settings. For a service,
+set the same variables in its environment, using the numeric UID and an
+absolute project path. Use the same private `XDG_RUNTIME_DIR` for Hermes
+and your shell so they see the same Herdr sessions.
+
+Direct mode runs with your permissions. Taking over a session pauses
+epimelios, but it doesn't prevent other programs under your account from
+accessing Herdr. Continue to [Connect Hermes](#connect-hermes).
+
+## Separate accounts
+
+The owner runs `epimelios serve`. Hermes sends requests over a Unix socket.
+Only the owner needs `hc` and `agy`. Install the CLI under **both** accounts:
 
 ```sh
 uv tool install git+https://github.com/nettzsu/epimelios.git
 epimelios --version
 ```
 
-### Configure the bridge
+As root, create `/etc/epimelios/config.toml`. Use the owner's numeric UID
+(`id -u` in the owner's shell) and an existing project directory. Make the
+file readable by both accounts but writable only by root.
 
-Install [herdr-core](https://herdr.dev/core/) and Antigravity. Make sure the
-bridge can find `hc` and `agy` on `PATH`. Run `agy` as the owner to sign in.
+```toml
+uid = 1000
+workdir = "/home/alex/projects"
+```
 
-As the session owner, create the socket directory after each boot. Replace
-`hermes` with the Hermes account's private group if it differs:
+### Run the bridge in a terminal
+
+In the owner's shell, replace `hermes` with the private group of the Hermes
+account. Only trusted clients should belong to this group.
 
 ```sh
 sudo install -d -o "$(id -un)" -g hermes -m 2750 /run/epimelios
-```
-
-The socket inherits the directory's group. Hermes can connect but cannot
-replace the socket. Keep the owner's `XDG_RUNTIME_DIR` private and use the
-same value for the server and the owner's CLI.
-
-Create `/etc/epimelios/config.toml` as root, readable by both accounts.
-Replace `1000` with the owner's `id -u` and set `workdir` to your project:
-
-```toml
-uid = 1000                              # EPIMELIOS_UID
-workdir = "/home/user/projects"         # EPIMELIOS_CWD
-socket = "/run/epimelios/bridge.sock"   # EPIMELIOS_SOCKET
-```
-
-To pin executable paths, add a `[programs]` table with `hc` and `agy`
-(`EPIMELIOS_HC` and `EPIMELIOS_AGY`). Use absolute paths. Hermes must not be
-able to modify the server's configuration or executables.
-
-Set `EPIMELIOS_CONFIG` to select another file. Environment variables override
-the corresponding settings.
-
-### Start the server
-
-Run this in the foreground as the session owner, not as root:
-
-```sh
 epimelios serve
 ```
 
-Check the connection by running `epimelios ls` as the Hermes user. An empty
-list is normal. Running it as the owner bypasses the bridge and queries `hc`
-directly.
+Leave the terminal open. The first command prepares the socket directory
+for this boot. The socket inherits the group so Hermes can connect without
+being able to replace it. Don't share the owner's `XDG_RUNTIME_DIR`.
 
-Restart the server after configuration changes. It removes the socket on
-normal shutdown and never overwrites an existing path.
+In another shell **as the Hermes user**, run `epimelios doctor`. Restart
+`serve` after changing its configuration. It removes its socket on normal
+shutdown and refuses to overwrite an existing path.
 
-[Install the Hermes skill](../README.md#setup).
+Continue to [Connect Hermes](#connect-hermes).
 
 ## NixOS module
 
@@ -102,4 +103,39 @@ Hermes after the first switch to pick up the new group membership. The
 module sets the socket path to `/run/epimelios/bridge.sock` for both the
 server and the CLI.
 
-[Install the Hermes skill](../README.md#setup).
+Run `epimelios doctor` as the Hermes user.
+
+## Connect Hermes
+
+For [interactive sessions](../README.md#interactive-sessions), install the
+[skill](../integrations/hermes/SKILL.md) in the profile you use:
+
+```sh
+hermes skills install https://raw.githubusercontent.com/nettzsu/epimelios/main/integrations/hermes/SKILL.md
+```
+
+For [Kanban reviews](../integrations/hermes/kanban/README.md), follow the
+worker instructions instead. The worker doesn't need the skill.
+
+## Troubleshooting
+
+Run `epimelios doctor` in the same environment as Hermes. In direct mode
+it checks the owner, runtime directory, project and executables. In bridge
+mode it checks the socket by asking the service to list sessions. Neither
+check starts Antigravity or verifies your sign-in. A failed bridge request
+never switches to direct mode.
+
+`EPIMELIOS_CONFIG` selects a different TOML file. Environment variables
+override the corresponding keys:
+
+| TOML key | Environment | Default |
+| --- | --- | --- |
+| `mode` | `EPIMELIOS_MODE` | `bridge` |
+| `uid` | `EPIMELIOS_UID` | Required for owner operations |
+| `workdir` | `EPIMELIOS_CWD` | Required to start sessions |
+| `socket` | `EPIMELIOS_SOCKET` | `/run/epimelios/bridge.sock` |
+| `programs.hc` | `EPIMELIOS_HC` | Search `PATH` |
+| `programs.agy` | `EPIMELIOS_AGY` | Search `PATH` |
+
+Use absolute paths. In a split setup, keep the owner's executables and
+configuration outside directories writable by Hermes.

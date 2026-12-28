@@ -12,8 +12,8 @@ review files without changing them, but it doesn't prevent writes.
 
 ## Connect to Hermes
 
-The wheel and Nix package both include `epimelios kanban`. Only this command
-requires Hermes. It works with upstream Hermes without a gateway plugin.
+The wheel and Nix package both include `epimelios kanban`. The worker and
+`doctor --kanban` require Hermes. It works with upstream Hermes without a gateway plugin.
 
 If Hermes and epimelios share a Python environment, no interpreter setting is
 needed. Otherwise set `EPIMELIOS_HERMES_PYTHON` to the absolute path of the
@@ -43,41 +43,59 @@ Choose a managed `scratch` workspace for each task. The worker blocks other
 workspace types. Antigravity runs in the working directory configured for
 epimelios, not in the scratch workspace.
 
-Set `HERDR_AGENT_UID` to the numeric UID running Antigravity. Create a private
-exchange directory inside the Antigravity working directory and set
-`HERDR_KANBAN_DIR` to its absolute path.
-Export the variables in the shell that starts the worker.
+### Direct mode
+
+From the trusted project directory, set the following in the worker's shell.
+Keep the interpreter setting from [Connect to Hermes](#connect-to-hermes)
+if Hermes is installed separately.
+
+```sh
+export EPIMELIOS_MODE=direct
+export EPIMELIOS_UID="$(id -u)"
+export HERDR_AGENT_UID="$EPIMELIOS_UID"
+export EPIMELIOS_CWD="$PWD"
+export HERDR_KANBAN_DIR="$PWD/.epimelios-reviews"
+mkdir -m 700 -p "$HERDR_KANBAN_DIR"
+```
+
+Keep the exchange directory out of version control. Use the same private
+`XDG_RUNTIME_DIR` for `take` and `release`. If you previously set
+`EPIMELIOS_KANBAN_MODE`, it overrides `EPIMELIOS_MODE` for the worker and
+`doctor --kanban` only. Unset it to use the same mode for both workflows.
 
 ### Bridge mode (default)
 
-[Set up the bridge](../../../docs/setup.md) as the Herdr owner. Give the worker
-access to the socket (`EPIMELIOS_SOCKET` overrides the configured path).
-Both accounts need access to the exchange directory and any new files created
-there. If the bridge is unavailable, the worker waits or exits rather than
-switching to direct mode.
+[Set up the bridge](../../../docs/setup.md#separate-accounts) first. The
+worker runs as the Hermes user. Set `HERDR_AGENT_UID` to the owner's numeric
+UID and `HERDR_KANBAN_DIR` to an absolute directory inside the project.
 
-### Direct mode
-
-Run Hermes as the Herdr owner with `hc` and `agy` on `PATH`. From the directory
-you want Antigravity to work in, run:
+Both accounts need to traverse the parent directories and read and write new
+files in the exchange. A shared directory alone isn't enough: a restrictive
+umask can leave the task subdirectory unwritable. For example, on a filesystem
+with POSIX ACLs, as the owner in the project directory, create a **new**
+exchange directory for the owner and the `hermes` account:
 
 ```sh
-export EPIMELIOS_KANBAN_MODE=direct
-export EPIMELIOS_UID=$(id -u)
-export HERDR_AGENT_UID=$(id -u)
-export EPIMELIOS_CWD="$PWD"
+mkdir -m 700 .epimelios-reviews
+setfacl -m "u:hermes:rwx,d:u:hermes:rwx,d:u:$(id -un):rwx,d:g::---,d:o::---" .epimelios-reviews
 ```
 
-You don't need a socket or a bridge process. Use the same configuration and
-private `XDG_RUNTIME_DIR` for `take` and `release`. Taking over pauses the
-worker but can't isolate processes running under the same account.
+In the worker's shell, substitute the actual UID and project path:
+
+```sh
+export HERDR_AGENT_UID=1000
+export HERDR_KANBAN_DIR=/home/alex/projects/.epimelios-reviews
+```
 
 ## Submit a task
 
-Create the board once, then submit a task and start the worker:
+Create the board once. Run the check before submitting work. It checks the
+backend, board and worker settings without claiming tasks. It can't verify
+that the other account can write a report.
 
 ```sh
 hermes kanban boards create herdr
+epimelios doctor --kanban
 hermes kanban --board herdr create "Review the README" --assignee antigravity --workspace scratch
 epimelios kanban --watch
 ```

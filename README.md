@@ -34,12 +34,9 @@ its access to sessions managed by epimelios.
 
 ## Setup
 
-For interactive sessions, follow the [setup guide](docs/setup.md), then
-install the [Hermes skill](integrations/hermes/SKILL.md) in your active profile:
-
-```sh
-hermes skills install https://raw.githubusercontent.com/nettzsu/epimelios/main/integrations/hermes/SKILL.md
-```
+Follow the [setup guide](docs/setup.md). Use direct mode if Hermes runs
+under your account, or the bridge if it runs under a separate account.
+Check the connection with `epimelios doctor`.
 
 ## Usage
 
@@ -59,8 +56,9 @@ To take over, run this on the same host with the name Hermes gave you:
 epimelios take agy-a1b2c3d4e5f6
 ```
 
-Taking over doesn't interrupt the current turn. Hermes can't read, prompt or
-stop the session, even after you detach with `Ctrl+\`. To hand it back:
+Taking over doesn't interrupt the current turn. epimelios blocks reads,
+prompts and stops until you release the session, even if you detach with
+`Ctrl+\`. To hand it back:
 
 ```sh
 epimelios release agy-a1b2c3d4e5f6
