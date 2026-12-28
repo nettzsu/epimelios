@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "epimelios"
-version = "0.2.1"
+version = "0.3.0"
 description = "Manage coding agent sessions from Hermes through herdr-core"
 readme = { content-type = "text/markdown", text = """
 Run Antigravity sessions from Hermes Agent, take over a live terminal and
@@ -14,8 +14,10 @@ hand it back without restarting the agent.
 uv tool install epimelios
 ```
 
-The CLI needs a running bridge. Follow the [setup guide](https://github.com/nettzsu/epimelios/blob/main/docs/setup.md)
-for manual installation or the NixOS module.
+Follow the [setup guide](https://github.com/nettzsu/epimelios/blob/main/docs/setup.md)
+for the bridge. The optional [Hermes Kanban worker](https://github.com/nettzsu/epimelios/blob/main/integrations/hermes/kanban/README.md)
+can also run directly as the Herdr owner. Use `epimelios kanban --watch` to
+process Antigravity cards and attach reports for human review.
 """ }
 license = "Apache-2.0"
 license-files = ["LICENSE"]

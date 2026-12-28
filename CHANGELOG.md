@@ -2,13 +2,17 @@
 
 ## Unreleased
 
+## [0.3.0] - 2026-12-28
+
 ### Added
 
-- Run Antigravity tasks from Python through the bridge or directly as the
-  Herdr owner. Manual takeover pauses execution until release or timeout.
-- Run `epimelios kanban` for one card or add `--watch` for continuous
-  processing. The worker includes requested changes on resubmission and
-  verifies reports before cleanup.
+- Run `epimelios kanban` to pick up one Antigravity review task from Hermes
+  Kanban, or add `--watch` to keep processing cards. The worker attaches a
+  Markdown report for human review and includes requested changes on resubmission.
+- The worker pauses on `epimelios take`, keeps the card claimed for up to
+  15 minutes and resumes on `epimelios release` without resending the prompt.
+- Run reviews from Python with `epimelios.executor.execute`. Both the worker
+  and the Python API support the bridge or direct access as the Herdr owner.
 
 ## [0.2.1] - 2026-12-27
 
