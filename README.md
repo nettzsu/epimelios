@@ -23,13 +23,14 @@
   /></a>
 </p>
 
-**epimelios** lets [Hermes Agent](https://github.com/NousResearch/hermes-agent)
-run Antigravity in [herdr-core](https://herdr.dev/core/). You can take over
-a live session and hand it back without restarting the agent.
+**epimelios** manages sessions with external coding agents in
+[herdr-core](https://herdr.dev/core/) for [Hermes Agent](https://github.com/NousResearch/hermes-agent).
+You can delegate work interactively, run automated reviews through Hermes
+Kanban, and take over a live session without restarting the agent.
 
-Antigravity is the only supported agent. It runs under your account with
-`--sandbox`. If Hermes runs under a separate account, the bridge gives it
-access only to sessions started through epimelios.
+Antigravity is currently the only supported agent. It runs under your account
+with `--sandbox`. If Hermes runs under a separate account, the bridge limits
+its access to sessions managed by epimelios.
 
 ## Setup
 
@@ -41,6 +42,8 @@ hermes skills install https://raw.githubusercontent.com/nettzsu/epimelios/main/i
 ```
 
 ## Usage
+
+### Interactive sessions
 
 Ask Hermes:
 
@@ -65,7 +68,7 @@ epimelios release agy-a1b2c3d4e5f6
 
 When you're done, ask Hermes to stop the session.
 
-## Kanban
+### Kanban
 
 The [Hermes Kanban worker](integrations/hermes/kanban/README.md) picks up
 `ready` tasks assigned to `antigravity` on the `herdr` board. It attaches
