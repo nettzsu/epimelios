@@ -8,8 +8,7 @@ from epimelios import config
 from . import AttemptFailed, BackendUnavailable, run_once
 
 
-def run_worker(watch):
-
+def check_settings():
     directory = Path(os.environ.get("HERDR_KANBAN_DIR", ""))
     if (
         not directory.is_absolute()
@@ -23,6 +22,10 @@ def run_worker(watch):
     mode = config.mode(kanban=True)
     if mode == "direct" and (not config.is_owner() or os.getuid() != int(uid)):
         raise ValueError("Direct mode requires the configured owner UID")
+
+
+def run_worker(watch):
+    check_settings()
     while True:
         try:
             processed = run_once()

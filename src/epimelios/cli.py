@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import config, core, executor, server
+from . import config, core, doctor, executor, server
 
 
 def parse_args():
@@ -20,6 +20,14 @@ def parse_args():
         dest="command", title="commands", metavar="<COMMAND>"
     )
     commands.add_parser("serve", help="listen on the Unix socket (owner only)")
+    diagnostics = commands.add_parser(
+        "doctor", help="check setup without starting an agent", allow_abbrev=False
+    )
+    diagnostics.add_argument(
+        "--kanban",
+        action="store_true",
+        help="also check worker settings and the herdr board",
+    )
     worker = commands.add_parser(
         "kanban",
         help="run a Hermes Kanban review worker",
@@ -68,7 +76,9 @@ def main():
         return
 
     try:
-        if args.command == "kanban":
+        if args.command == "doctor" and not args.kanban:
+            doctor.run()
+        elif args.command in ("kanban", "doctor"):
             python = os.environ.get("EPIMELIOS_HERMES_PYTHON")
             if python:
                 if not os.path.isabs(python):
@@ -81,6 +91,9 @@ def main():
                 sys.exit(
                     f"Cannot load Hermes Kanban ({exc}). Set EPIMELIOS_HERMES_PYTHON to the Python interpreter with Hermes installed."
                 )
+            if args.command == "doctor":
+                doctor.run(kanban=True)
+                return
             try:
                 run_worker(args.watch)
             except RuntimeError as exc:
@@ -101,5 +114,7 @@ def main():
                 request.append(args.text)
             send = executor.transport(config.mode())
             print(send(*request))
-    except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+    except subprocess.TimeoutExpired:
+        sys.exit("hc timed out; check status before retrying")
+    except (ValueError, OSError) as exc:
         sys.exit(str(exc))

@@ -7,7 +7,7 @@ from hermes_cli import kanban_db_connect as db
 from hermes_cli import kanban_db_dispatch as disp
 from hermes_constants import get_hermes_home
 
-from epimelios import executor, kanban
+from epimelios import cli, executor, kanban
 
 assert get_hermes_home() == Path(os.environ["TMPDIR"]) / ".hermes"
 kb.init_db()
@@ -24,6 +24,10 @@ with (
 
     other = create("elsewhere")
     tid = create()
+    with patch("sys.argv", ["epimelios", "doctor", "--kanban"]):
+        cli.main()
+    assert kb.get_task(c, tid).status == "ready"
+    assert not kb.list_runs(c, tid)
 
     def execute(assignment, *, directory, progress, **kwargs):
         directory.mkdir()

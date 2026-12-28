@@ -28,12 +28,16 @@ class AttemptFailed(RuntimeError):
     """Attempt requires attention; never automatically replay it."""
 
 
-def run_once():
-    """Handle at most one ready card on the dedicated board."""
+def check_board():
     if not kb.board_exists(BOARD):
         raise RuntimeError("Create the herdr board first")
     if profile_exists_here(AGENT):
         raise RuntimeError("The antigravity assignee must not be a Hermes profile")
+
+
+def run_once():
+    """Handle at most one ready card on the dedicated board."""
+    check_board()
     with kb.scoped_current_board(BOARD), connect_closing(board=BOARD) as conn:
         for card in kb.list_tasks(conn, status="ready", assignee=AGENT):
             try:
