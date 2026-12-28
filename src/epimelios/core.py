@@ -50,7 +50,7 @@ def lookup(name):
     return info, marker
 
 
-def manage(args):
+def manage(args, *, direct=False):
     if args == ["start"]:
         name = agent.new_name()
         call(
@@ -63,7 +63,7 @@ def manage(args):
             "--label",
             LABEL,
             "--cwd",
-            config.workdir(),
+            config.workdir(direct=direct),
             "--",
             *agent.program(),
         )

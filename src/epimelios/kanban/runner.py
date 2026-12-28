@@ -1,31 +1,23 @@
 import logging
 import os
 import time
-from pathlib import Path
 
 from epimelios import config
 
-from . import AttemptFailed, BackendUnavailable, run_once
+from . import AttemptFailed, BackendUnavailable, agent_uid, exchange, run_once
 
 
-def check_settings():
-    directory = Path(os.environ.get("HERDR_KANBAN_DIR", ""))
-    if (
-        not directory.is_absolute()
-        or not directory.is_dir()
-        or not os.access(directory, os.W_OK | os.X_OK)
+def check_settings(*, create=False):
+    uid = agent_uid()
+    if config.mode(kanban=True) == "direct" and (
+        not config.is_owner(direct=True) or os.getuid() != uid
     ):
-        raise ValueError("HERDR_KANBAN_DIR must be an absolute writable directory")
-    uid = os.environ.get("HERDR_AGENT_UID", "")
-    if not uid.isascii() or not uid.isdecimal():
-        raise ValueError("Set HERDR_AGENT_UID to a numeric UID")
-    mode = config.mode(kanban=True)
-    if mode == "direct" and (not config.is_owner() or os.getuid() != int(uid)):
         raise ValueError("Direct mode requires the configured owner UID")
+    exchange(create=create)
 
 
 def run_worker(watch):
-    check_settings()
+    check_settings(create=True)
     while True:
         try:
             processed = run_once()

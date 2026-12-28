@@ -94,12 +94,12 @@ def test_direct_commands_use_lock(monkeypatch, args):
         cli.main()
     manage.assert_not_called()
     cli.main()
-    manage.assert_called_once_with(args)
+    manage.assert_called_once_with(args, direct=True)
 
 
-def test_direct_requires_owner(monkeypatch):
+def test_direct_rejects_mismatched_owner(monkeypatch):
     monkeypatch.setenv("EPIMELIOS_MODE", "direct")
-    monkeypatch.delenv("EPIMELIOS_UID")
+    monkeypatch.setenv("EPIMELIOS_UID", str(cli.os.getuid() + 1))
     monkeypatch.setattr(sys, "argv", ["epimelios", "start"])
     monkeypatch.setattr(server, "request", lambda _: pytest.fail("unexpected bridge"))
     monkeypatch.setattr(cli.core, "manage", lambda _: pytest.fail("unexpected hc"))
@@ -112,4 +112,25 @@ def test_bridge_ls_does_not_fall_back_for_owner(monkeypatch):
     monkeypatch.setattr(server, "request", Mock(side_effect=OSError("offline")))
     monkeypatch.setattr(cli.core, "manage", lambda _: pytest.fail("unexpected hc"))
     with pytest.raises(SystemExit, match="offline"):
+        cli.main()
+
+
+def test_direct_only_needs_mode(monkeypatch, tmp_path):
+    monkeypatch.setenv("EPIMELIOS_MODE", "direct")
+    monkeypatch.delenv("EPIMELIOS_UID")
+    monkeypatch.delenv("EPIMELIOS_CWD")
+    monkeypatch.chdir(tmp_path)
+    call = Mock(return_value="")
+    monkeypatch.setattr(cli.core, "call", call)
+    monkeypatch.setattr(sys, "argv", ["epimelios", "start"])
+    cli.main()
+    args = call.call_args.args
+    assert args[args.index("--cwd") + 1] == str(tmp_path)
+    handoff = Mock()
+    monkeypatch.setattr(cli.core, "handoff", handoff)
+    monkeypatch.setattr(sys, "argv", ["epimelios", "release", "name"])
+    cli.main()
+    handoff.assert_called_once_with("release", "name")
+    with pytest.raises(SystemExit, match="owner only"):
+        monkeypatch.setattr(sys, "argv", ["epimelios", "serve"])
         cli.main()

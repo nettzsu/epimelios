@@ -103,7 +103,7 @@ def main():
         elif args.command == "serve":
             server.listen()
         elif args.command in ("take", "release"):
-            if not config.is_owner():
+            if not config.is_owner(direct=config.mode() == "direct"):
                 raise ValueError("owner only")
             core.handoff(args.command, args.name)
         else:

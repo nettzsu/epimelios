@@ -62,14 +62,17 @@ def endpoint():
     return _setting("EPIMELIOS_SOCKET", "socket", "/run/epimelios/bridge.sock")
 
 
-def is_owner():
+def owner_uid(*, direct=False):
     uid = _setting("EPIMELIOS_UID", "uid")
     if uid is None:
-        return False
-    try:
-        return os.getuid() == int(uid)
-    except ValueError:
-        raise ValueError("invalid EPIMELIOS_UID") from None
+        return os.getuid() if direct else None
+    if not str(uid).isascii() or not str(uid).isdecimal():
+        raise ValueError("invalid EPIMELIOS_UID")
+    return int(uid)
+
+
+def is_owner(*, direct=False):
+    return os.getuid() == owner_uid(direct=direct)
 
 
 def runtime_dir():
@@ -97,8 +100,12 @@ def executable(name):
     return path
 
 
-def workdir():
-    path = _setting("EPIMELIOS_CWD", "workdir", "")
+def workdir(*, direct=False):
+    path = _setting("EPIMELIOS_CWD", "workdir")
+    if path is None:
+        if direct:
+            return os.getcwd()
+        raise ValueError("Set EPIMELIOS_CWD to an absolute project path")
     if not os.path.isabs(path):
         raise ValueError("expected an absolute path for EPIMELIOS_CWD")
     return path

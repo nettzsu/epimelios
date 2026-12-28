@@ -51,12 +51,12 @@ if Hermes is installed separately.
 
 ```sh
 export EPIMELIOS_MODE=direct
-export EPIMELIOS_UID="$(id -u)"
-export HERDR_AGENT_UID="$EPIMELIOS_UID"
-export EPIMELIOS_CWD="$PWD"
-export HERDR_KANBAN_DIR="$PWD/.epimelios-reviews"
-mkdir -m 700 -p "$HERDR_KANBAN_DIR"
 ```
+
+The worker uses your UID and creates `.epimelios-reviews` in the project
+with mode `0700`. If the directory exists, it must be private and owned by
+you. Set `EPIMELIOS_CWD` to pin the project or `HERDR_KANBAN_DIR` to use an
+existing exchange directory inside it.
 
 Keep the exchange directory out of version control. Use the same private
 `XDG_RUNTIME_DIR` for `take` and `release`. If you previously set
@@ -66,8 +66,9 @@ Keep the exchange directory out of version control. Use the same private
 ### Bridge mode (default)
 
 [Set up the bridge](../../../docs/setup.md#separate-accounts) first. The
-worker runs as the Hermes user. Set `HERDR_AGENT_UID` to the owner's numeric
-UID and `HERDR_KANBAN_DIR` to an absolute directory inside the project.
+worker runs as the Hermes user. Set `HERDR_KANBAN_DIR` to an absolute
+directory inside the project. The worker reads the owner UID from the bridge
+configuration. If the client has no UID configured, set `HERDR_AGENT_UID`.
 
 Both accounts need to traverse the parent directories and read and write new
 files in the exchange. A shared directory alone isn't enough: a restrictive
@@ -80,10 +81,9 @@ mkdir -m 700 .epimelios-reviews
 setfacl -m "u:hermes:rwx,d:u:hermes:rwx,d:u:$(id -un):rwx,d:g::---,d:o::---" .epimelios-reviews
 ```
 
-In the worker's shell, substitute the actual UID and project path:
+In the worker's shell, substitute the actual project path:
 
 ```sh
-export HERDR_AGENT_UID=1000
 export HERDR_KANBAN_DIR=/home/alex/projects/.epimelios-reviews
 ```
 
@@ -134,7 +134,8 @@ posts a warning. Check the original report before approving the task.
 
 ## Run a review from Python
 
-You can call `execute()` without Hermes. Install epimelios with Python 3.11+
+You can call `execute()` without Hermes. Set `HERDR_KANBAN_DIR` and
+`HERDR_AGENT_UID` explicitly for this example. Install epimelios with Python 3.11+
 and pass an unused absolute path under the exchange directory and the UID of
 the account running Antigravity. For direct access, pass `mode="direct"` to
 `execute()`; only the Kanban worker reads `EPIMELIOS_KANBAN_MODE`.

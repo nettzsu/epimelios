@@ -26,7 +26,7 @@ def transport(mode):
         return _bridge
     if mode != "direct":
         raise ValueError("Expected bridge or direct mode")
-    if not config.is_owner():
+    if not config.is_owner(direct=True):
         raise PermissionError("Direct mode requires the configured owner UID")
     return _direct
 
@@ -83,7 +83,7 @@ def execute(
 
 def _direct(*args):
     with core.session_lock(wait=False):
-        return core.manage(list(args))
+        return core.manage(list(args), direct=True)
 
 
 def _bridge(*args):

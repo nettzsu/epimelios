@@ -9,10 +9,8 @@ from . import config, executor
 
 
 def _owner():
-    if not config.is_owner():
-        raise ValueError(
-            "Set EPIMELIOS_UID to the Herdr owner's UID and run as that user"
-        )
+    if not config.is_owner(direct=True):
+        raise ValueError("Run as the configured owner or correct EPIMELIOS_UID")
 
 
 def _program(name):
@@ -23,7 +21,7 @@ def _program(name):
 
 
 def _workdir():
-    path = Path(config.workdir())
+    path = Path(config.workdir(direct=True))
     if not path.is_dir() or not os.access(path, os.X_OK):
         raise ValueError(f"Cannot enter {path}; check EPIMELIOS_CWD")
     return path

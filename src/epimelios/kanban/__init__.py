@@ -20,6 +20,42 @@ BOARD = "herdr"
 AGENT = "antigravity"
 
 
+def agent_uid():
+    value = os.environ.get("HERDR_AGENT_UID")
+    if value is None:
+        uid = config.owner_uid(direct=config.mode(kanban=True) == "direct")
+        if uid is not None:
+            return uid
+    elif value.isascii() and value.isdecimal():
+        return int(value)
+    raise ValueError("Set HERDR_AGENT_UID to a numeric UID")
+
+
+def exchange(*, create=False):
+    value = os.environ.get("HERDR_KANBAN_DIR")
+    if value is None and config.mode(kanban=True) == "direct":
+        path = Path(config.workdir(direct=True)) / ".epimelios-reviews"
+        if create:
+            path.mkdir(mode=0o700, exist_ok=True)
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            if not create and os.access(path.parent, os.W_OK | os.X_OK):
+                return path
+            raise ValueError(f"Cannot create {path}") from None
+        if path.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError(f"Expected a private exchange directory: {path}")
+    else:
+        path = Path(value or "")
+    if (
+        not path.is_absolute()
+        or not path.is_dir()
+        or not os.access(path, os.W_OK | os.X_OK)
+    ):
+        raise ValueError("HERDR_KANBAN_DIR must be an absolute writable directory")
+    return path
+
+
 class BackendUnavailable(RuntimeError):
     """No card has been claimed. Safe to retry later."""
 
@@ -166,12 +202,12 @@ def _review(claim):
             return False
         if not re.fullmatch(r"[a-zA-Z0-9_-]+", claim.task_id):
             raise ValueError("Invalid task ID")
-        folder = Path(os.environ["HERDR_KANBAN_DIR"]) / f"task-{claim.task_id}"
+        folder = exchange(create=True) / f"task-{claim.task_id}"
         workspace = claim.prepare()
         result = executor.execute(
             claim.assignment(),
             directory=folder,
-            agent_uid=int(os.environ["HERDR_AGENT_UID"]),
+            agent_uid=agent_uid(),
             progress=progress,
             mode=config.mode(kanban=True),
         )

@@ -31,7 +31,7 @@ def test_missing_bridge_reports_socket(monkeypatch, tmp_path, capsys):
 
 def test_direct_reports_multiple_failures_without_start(monkeypatch, capsys):
     monkeypatch.setenv("EPIMELIOS_MODE", "direct")
-    monkeypatch.delenv("EPIMELIOS_CWD")
+    monkeypatch.setenv("EPIMELIOS_CWD", "relative")
     monkeypatch.setattr(core, "call", lambda *_: pytest.fail("unexpected hc"))
     with pytest.raises(SystemExit) as exc:
         invoke(monkeypatch)
@@ -66,3 +66,12 @@ def test_timeout_does_not_echo_prompt(monkeypatch):
     with pytest.raises(SystemExit, match="timed out") as err:
         cli.main()
     assert "private" not in str(err.value)
+
+
+def test_handoff_preserves_kanban_check(monkeypatch):
+    monkeypatch.setenv("EPIMELIOS_HERMES_PYTHON", sys.executable)
+    execv = Mock(side_effect=SystemExit(0))
+    monkeypatch.setattr(cli.os, "execv", execv)
+    with pytest.raises(SystemExit):
+        invoke(monkeypatch, "--kanban")
+    assert execv.call_args.args[1][-2:] == ["doctor", "--kanban"]

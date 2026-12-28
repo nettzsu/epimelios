@@ -169,3 +169,45 @@ class Adapter(unittest.TestCase):
         self.assertEqual(bridge.call_count, 2)
         self.claim.block.assert_not_called()
         self.claim.request_review.assert_not_called()
+
+
+class Defaults(unittest.TestCase):
+    def test_direct_exchange(self):
+        from epimelios.kanban.runner import check_settings
+
+        with (
+            TemporaryDirectory() as project,
+            patch.dict(
+                os.environ,
+                {"EPIMELIOS_MODE": "direct", "EPIMELIOS_CWD": project},
+                clear=True,
+            ),
+            patch.object(executor.config, "DEFAULT_CONFIG", Path(project) / "missing"),
+        ):
+            path = Path(project) / ".epimelios-reviews"
+            check_settings()
+            self.assertFalse(path.exists())
+            check_settings(create=True)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(plugin.agent_uid(), os.getuid())
+            path.chmod(0o755)
+            with self.assertRaises(ValueError):
+                check_settings()
+            path.rmdir()
+            path.symlink_to(project)
+            with self.assertRaises(ValueError):
+                check_settings(create=True)
+
+    def test_bridge_never_defaults_to_worker(self):
+        from epimelios.kanban.runner import check_settings
+
+        with (
+            TemporaryDirectory() as project,
+            patch.dict(os.environ, {"HERDR_KANBAN_DIR": project}, clear=True),
+            patch.object(executor.config, "DEFAULT_CONFIG", Path(project) / "missing"),
+        ):
+            with self.assertRaisesRegex(ValueError, "HERDR_AGENT_UID"):
+                check_settings()
+            os.environ["EPIMELIOS_UID"] = "1234"
+            check_settings()
+            self.assertEqual(plugin.agent_uid(), 1234)
