@@ -84,4 +84,6 @@ jobs:
           cd "$RUNNER_TEMP"
           epimelios --version
           epimelios serve --help
+          epimelios kanban --help
+          python -c "from importlib.util import find_spec; assert find_spec('epimelios.kanban')"
           pytest -q "$GITHUB_WORKSPACE/tests"

@@ -7,8 +7,7 @@ from hermes_cli import kanban_db_connect as db
 from hermes_cli import kanban_db_dispatch as disp
 from hermes_constants import get_hermes_home
 
-from epimelios import executor
-from integrations.hermes import kanban
+from epimelios import executor, kanban
 
 assert get_hermes_home() == Path(os.environ["TMPDIR"]) / ".hermes"
 kb.init_db()

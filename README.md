@@ -69,4 +69,4 @@ When you're done, ask Hermes to stop the session.
 
 The [Hermes Kanban worker](integrations/hermes/kanban/README.md) picks up
 Antigravity cards and attaches reports for human review. Run it alongside
-Hermes, through the bridge or directly as the Herdr owner.
+Hermes with `epimelios kanban --watch`, through the bridge or directly as the Herdr owner.

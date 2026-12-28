@@ -5,7 +5,7 @@ interactive Antigravity session through [epimelios](https://github.com/nettzsu/e
 The worker attaches `result.md` and requests human review. It never approves its own work.
 
 The executor is a Python module, not a dispatcher. It needs Python 3.11+ and
-the `epimelios` package from this checkout, but no Hermes installation. Pass an unused absolute
+the `epimelios` package, but no Hermes installation. Pass an unused absolute
 path under a shared directory and the UID of the account running Antigravity:
 
 ```python
@@ -26,8 +26,24 @@ run may leave a live session. Inspect `session` before retrying.
 
 ## Hermes worker
 
-Run this checkout as a separate foreground process using the Python interpreter
-that has Hermes installed. No gateway plugin or patched Hermes build is needed.
+The wheel and Nix package include the worker. Hermes is optional for all other
+commands. Run `epimelios kanban --help` to check your installation. No gateway
+plugin, checkout or patched Hermes build is needed to run it.
+
+If Hermes and epimelios share a Python environment, no interpreter setting is
+needed. Otherwise set `EPIMELIOS_HERMES_PYTHON` to the absolute path of the
+Python executable **inside the Hermes environment**, not the `hermes` command.
+For example, with a Hermes virtualenv at `$HOME/.hermes/hermes-agent/venv`:
+
+```sh
+export EPIMELIOS_HERMES_PYTHON="$HOME/.hermes/hermes-agent/venv/bin/python"
+"$EPIMELIOS_HERMES_PYTHON" -I -c 'from hermes_cli import kanban_db'
+```
+
+The worker uses isolated Python (`-I`), not `PYTHONPATH`. Pick an interpreter
+without a conflicting epimelios installation. On Nix, use the Python environment
+containing the Hermes package, not the bare interpreter.
+
 Tested with upstream `666a61ed`. The worker calls internal Hermes Python APIs,
 so rerun the integration tests before upgrading. Keep the same `HERMES_HOME`
 as the board. Start with a disposable home and trusted cards only. Read-only
@@ -55,13 +71,13 @@ exchange directory inside the Antigravity working directory and set
   `take` and `release`. No socket or server is needed. Takeover coordinates
   access but cannot isolate processes running as the same user.
 
-Export the settings above. From the repository root, create the board once,
+Export the settings above. Create the board once,
 then submit a card and start the worker:
 
 ```sh
 hermes kanban boards create herdr
 hermes kanban --board herdr create "Review the README" --assignee antigravity --workspace scratch
-PYTHONPATH="src:.:${PYTHONPATH:-}" python -m integrations.hermes.kanban --watch
+epimelios kanban --watch
 ```
 
 Without `--watch`, the worker handles at most one card and exits. With it,

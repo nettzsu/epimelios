@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from epimelios import executor
-from integrations.hermes import kanban as plugin
+from epimelios import kanban as plugin
 
 
 class Adapter(unittest.TestCase):

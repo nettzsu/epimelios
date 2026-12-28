@@ -6,8 +6,9 @@
 
 - Run Antigravity tasks from Python through the bridge or directly as the
   Herdr owner. Manual takeover pauses execution until release or timeout.
-- Process Antigravity cards on a dedicated Hermes Kanban board, include
-  requested changes on resubmission and verify reports before cleanup.
+- Run `epimelios kanban` for one card or add `--watch` for continuous
+  processing. The worker includes requested changes on resubmission and
+  verifies reports before cleanup.
 
 ## [0.2.1] - 2026-12-27
 

@@ -1,6 +1,8 @@
 import argparse
+import os
 import subprocess
 import sys
+from pathlib import Path
 
 from . import config, core, server
 
@@ -14,6 +16,17 @@ def parse_args():
         dest="command", title="commands", metavar="<COMMAND>"
     )
     commands.add_parser("serve", help="listen on the Unix socket (owner only)")
+    worker = commands.add_parser(
+        "kanban",
+        help="run a Hermes Kanban review worker",
+        description="Run one ready Antigravity card on the herdr board. Set EPIMELIOS_HERMES_PYTHON to the absolute path of Hermes Python if installed separately.",
+        allow_abbrev=False,
+    )
+    worker.add_argument(
+        "--watch",
+        action="store_true",
+        help="process cards serially and poll every five seconds when idle",
+    )
     commands.add_parser("start", help="start a sandboxed session")
     commands.add_parser("ls", help="list managed sessions")
     for name, description in (
@@ -51,7 +64,26 @@ def main():
         return
 
     try:
-        if args.command == "serve":
+        if args.command == "kanban":
+            python = os.environ.get("EPIMELIOS_HERMES_PYTHON")
+            if python:
+                if not os.path.isabs(python):
+                    raise ValueError("EPIMELIOS_HERMES_PYTHON must be an absolute path")
+                script = Path(__file__).with_name("_hermes.py")
+                os.execv(python, [python, "-I", str(script), *sys.argv[1:]])
+            try:
+                from .kanban.runner import run_worker
+            except ImportError as exc:
+                sys.exit(
+                    f"Cannot load Hermes Kanban ({exc}). Set EPIMELIOS_HERMES_PYTHON to the Python interpreter with Hermes installed."
+                )
+            try:
+                run_worker(args.watch)
+            except RuntimeError as exc:
+                sys.exit(str(exc))
+            except KeyboardInterrupt:
+                raise SystemExit(130) from None
+        elif args.command == "serve":
             server.listen()
         elif args.command == "ls" and config.is_owner():
             print(core.manage(["ls"]))
