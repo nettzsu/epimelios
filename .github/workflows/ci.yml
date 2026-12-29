@@ -76,11 +76,12 @@ jobs:
         run: |
           uv sync --locked --only-dev
           uv build --wheel
-          uv pip install --no-index dist/*.whl
+          uv pip install --python .venv/bin/python --no-index dist/*.whl
 
       - name: Verify the bridge service without starting it
         run: |
           root=$(mktemp -d)
+          trap 'rm -rf -- "$root"' EXIT
           mkdir -p "$root/etc/systemd/system"
           .venv/bin/python - "$root" <<'PY'
           import sys
@@ -96,6 +97,7 @@ jobs:
           with (
               patch.object(setup, "_admin", capture),
               patch.object(setup, "_host"),
+              patch.object(setup, "_group", return_value=None),
               patch.object(setup, "_binary", lambda name: "/opt/epimelios/bin/" + name),
           ):
               setup.install("nobody", Path.cwd(), dry_run=False)
