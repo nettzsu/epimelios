@@ -24,7 +24,12 @@ def parse_args():
         help="configure a systemd bridge for a separate account",
         allow_abbrev=False,
     )
-    install.add_argument("--client", required=True, help="Linux account running Hermes")
+    install.add_argument(
+        "--client",
+        required=True,
+        metavar="<USER>",
+        help="Linux user allowed to connect to the bridge",
+    )
     install.add_argument(
         "--workdir",
         type=Path,
