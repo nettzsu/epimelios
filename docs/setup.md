@@ -31,50 +31,24 @@ accessing Herdr. Continue to [Connect Hermes](#connect-hermes).
 
 ## Separate accounts
 
-The bridge runs as the owner. Hermes connects over a Unix socket. These
-steps use `alex` (UID `1000`) for the owner and `hermes` for the client.
-Substitute your accounts and an existing project path. Use one bridge per host.
-
-**1. Install the CLI once** on a systemd host with Git, Python 3.11+ and the
-Python `venv` module. From a clean directory, fetch the release:
+On Linux with systemd, install the CLI under both accounts. Only the owner
+needs `hc` and `agy`. From the project directory, run the second command
+**only as the owner**. Replace `hermes` with the trusted client account.
 
 ```sh
-git clone --branch v0.4.0 --depth 1 https://github.com/nettzsu/epimelios.git
-cd epimelios
-sudo python3 -m venv /opt/epimelios
-sudo /opt/epimelios/bin/pip install .
-sudo ln -s /opt/epimelios/bin/epimelios /usr/local/bin/epimelios
-sudo install -d -m 755 /etc/epimelios
+uv tool install git+https://github.com/nettzsu/epimelios.git
+epimelios setup --client hermes
 ```
 
-**2. Create `/etc/epimelios/config.toml`** as root, readable by both users.
-Check the UID with `id -u alex`. If `hc` or `agy` isn't on the service's
-`PATH` (`/usr/local/bin:/usr/bin:/bin`), add its absolute path under
-`[programs]` as shown in the [settings table](#troubleshooting).
+Use `--dry-run` to preview the files and permissions without invoking sudo.
+The command uses the current directory unless you pass `--workdir PATH`.
+It asks for sudo to create the `epimelios` group, add the client, install
+`/etc/epimelios/config.toml` and `epimelios.service`, enable lingering and
+start the bridge at boot. The bridge runs as the owner. Keep the owner's
+CLI installed. Setup refuses to overwrite different files.
 
-```toml
-uid = 1000
-workdir = "/home/alex/projects"
-```
-
-**3. Enable the [service](../systemd/epimelios@.service).** The number after
-`@` must match `uid` above. The `epimelios` group grants access to the
-bridge. Add only the trusted Hermes account.
-
-```sh
-sudo groupadd --system epimelios
-sudo usermod -aG epimelios hermes
-sudo loginctl enable-linger alex
-sudo install -m 644 systemd/epimelios@.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now epimelios@1000.service
-systemctl is-active epimelios@1000.service
-```
-
-systemd creates `/run/epimelios` whenever it starts the bridge. Restart
-Hermes to pick up group membership and make sure `/usr/local/bin` is on
-its `PATH`. Run `epimelios doctor` as the Hermes user in a fresh session.
-After editing the configuration, restart `epimelios@1000.service`.
+Restart Hermes to pick up the new group. Run `epimelios doctor` in a fresh
+session as the client. If the check fails, inspect `systemctl status epimelios`.
 
 Continue to [Connect Hermes](#connect-hermes).
 

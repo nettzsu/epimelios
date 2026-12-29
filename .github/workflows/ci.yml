@@ -81,9 +81,27 @@ jobs:
       - name: Verify the bridge service without starting it
         run: |
           root=$(mktemp -d)
-          install -Dm644 systemd/epimelios@.service "$root/etc/systemd/system/epimelios@.service"
+          mkdir -p "$root/etc/systemd/system"
+          .venv/bin/python - "$root" <<'PY'
+          import sys
+          from pathlib import Path
+          from unittest.mock import patch
+          from epimelios import setup
+          root = Path(sys.argv[1])
+          setup.UNIT = root / "etc/systemd/system/epimelios.service"
+          setup.CONFIG = root / "etc/epimelios/config.toml"
+          def capture(*args, data=None):
+              if data and args[-1] == str(setup.UNIT):
+                  setup.UNIT.write_text(data)
+          with (
+              patch.object(setup, "_admin", capture),
+              patch.object(setup, "_host"),
+              patch.object(setup, "_binary", lambda name: "/opt/epimelios/bin/" + name),
+          ):
+              setup.install("nobody", Path.cwd(), dry_run=False)
+          PY
           install -Dm755 .venv/bin/epimelios "$root/opt/epimelios/bin/epimelios"
-          systemd-analyze verify --root="$root" --recursive-errors=no epimelios@1000.service
+          systemd-analyze verify --root="$root" --recursive-errors=no epimelios.service
 
       - name: Test installed package
         run: |

@@ -19,6 +19,21 @@ def parse_args():
     commands = parser.add_subparsers(
         dest="command", title="commands", metavar="<COMMAND>"
     )
+    install = commands.add_parser(
+        "setup",
+        help="configure a systemd bridge for a separate account",
+        allow_abbrev=False,
+    )
+    install.add_argument("--client", required=True, help="Linux account running Hermes")
+    install.add_argument(
+        "--workdir",
+        type=Path,
+        default=Path("."),
+        help="project directory (default: current)",
+    )
+    install.add_argument(
+        "--dry-run", action="store_true", help="preview without sudo or writes"
+    )
     commands.add_parser("serve", help="listen on the Unix socket (owner only)")
     diagnostics = commands.add_parser(
         "doctor", help="check setup without starting an agent", allow_abbrev=False
@@ -76,7 +91,14 @@ def main():
         return
 
     try:
-        if args.command == "doctor" and not args.kanban:
+        if args.command == "setup":
+            from . import setup
+
+            try:
+                setup.install(args.client, args.workdir, dry_run=args.dry_run)
+            except subprocess.CalledProcessError as exc:
+                sys.exit(f"Setup stopped at {exc.cmd[2]} (exit {exc.returncode})")
+        elif args.command == "doctor" and not args.kanban:
             doctor.run()
         elif args.command in ("kanban", "doctor"):
             python = os.environ.get("EPIMELIOS_HERMES_PYTHON")
