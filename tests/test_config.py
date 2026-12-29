@@ -7,6 +7,43 @@ import pytest
 from epimelios import config, core, server
 
 
+def test_fresh_install(monkeypatch):
+    monkeypatch.delenv("EPIMELIOS_UID")
+    assert config.mode() == config.mode(kanban=True) == "direct"
+    monkeypatch.setenv("EPIMELIOS_KANBAN_MODE", "bridge")
+    assert config.mode() == "direct"
+    assert config.mode(kanban=True) == "bridge"
+
+
+@pytest.mark.parametrize("hint", ["file", "directory", "uid", "socket", "broken_link"])
+def test_legacy_bridge_without_listener(monkeypatch, hint):
+    if hint != "uid":
+        monkeypatch.delenv("EPIMELIOS_UID")
+    if hint == "file":
+        config.DEFAULT_CONFIG.touch()
+    elif hint == "directory":
+        config.BRIDGE_DIR.mkdir()
+    elif hint == "socket":
+        monkeypatch.setenv("EPIMELIOS_SOCKET", "/missing.sock")
+    elif hint == "broken_link":
+        config.DEFAULT_CONFIG.symlink_to("absent")
+    assert config.mode() == config.mode(kanban=True) == "bridge"
+
+
+def test_missing_runtime_does_not_change_selected_mode(monkeypatch):
+    monkeypatch.delenv("EPIMELIOS_UID")
+    config.BRIDGE_DIR.mkdir()
+    assert config.mode(kanban=True) == "bridge"
+    config.BRIDGE_DIR.rmdir()
+    assert config.mode(kanban=True) == "bridge"
+
+
+def test_legacy_worker_uid(monkeypatch):
+    monkeypatch.delenv("EPIMELIOS_UID")
+    monkeypatch.setenv("HERDR_AGENT_UID", "1234")
+    assert config.mode(kanban=True) == "bridge"
+
+
 def test_default_socket():
     assert config.endpoint() == "/run/epimelios/bridge.sock"
 

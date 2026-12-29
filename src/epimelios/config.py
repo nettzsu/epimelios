@@ -6,6 +6,8 @@ from functools import cache
 from pathlib import Path
 
 DEFAULT_CONFIG = Path("/etc/epimelios/config.toml")
+DEFAULT_SOCKET = "/run/epimelios/bridge.sock"
+BRIDGE_DIR = Path(DEFAULT_SOCKET).parent
 
 
 @cache
@@ -48,18 +50,42 @@ def _setting(env, key, default=None):
     return data.get(key, default)
 
 
+def _bridge_configured(kanban):
+    if "EPIMELIOS_UID" in os.environ or "EPIMELIOS_SOCKET" in os.environ:
+        return True
+    if kanban and "HERDR_AGENT_UID" in os.environ:
+        return True
+    return "EPIMELIOS_CONFIG" in os.environ or _bridge_paths(DEFAULT_CONFIG, BRIDGE_DIR)
+
+
+@cache
+def _bridge_paths(config_file, runtime):
+    # Keep a running worker on its original transport across service restarts.
+    # An empty file, a broken symlink or an offline socket directory still
+    # signals a bridge. Only absence is a reason to default to direct.
+    for path in (config_file, runtime):
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            continue
+        return True
+    return False
+
+
 def mode(*, kanban=False):
     if kanban and "EPIMELIOS_KANBAN_MODE" in os.environ:
         value = os.environ["EPIMELIOS_KANBAN_MODE"]
     else:
-        value = _setting("EPIMELIOS_MODE", "mode", "bridge")
+        value = _setting("EPIMELIOS_MODE", "mode")
+        if value is None:
+            return "bridge" if _bridge_configured(kanban) else "direct"
     if value not in ("bridge", "direct"):
         raise ValueError("Expected bridge or direct mode")
     return value
 
 
 def endpoint():
-    return _setting("EPIMELIOS_SOCKET", "socket", "/run/epimelios/bridge.sock")
+    return _setting("EPIMELIOS_SOCKET", "socket", DEFAULT_SOCKET)
 
 
 def owner_uid(*, direct=False):

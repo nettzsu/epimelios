@@ -45,13 +45,12 @@ epimelios, not in the scratch workspace.
 
 ### Direct mode
 
-From the trusted project directory, set the following in the worker's shell.
+Start the worker in the trusted project directory. A fresh install uses direct mode.
 Keep the interpreter setting from [Connect to Hermes](#connect-to-hermes)
 if Hermes is installed separately.
 
-```sh
-export EPIMELIOS_MODE=direct
-```
+A legacy `HERDR_AGENT_UID` selects the bridge unless the mode is explicit.
+Remove it for a fresh direct setup or set `EPIMELIOS_MODE=direct`.
 
 The worker uses your UID and creates `.epimelios-reviews` in the project
 with mode `0700`. If the directory exists, it must be private and owned by

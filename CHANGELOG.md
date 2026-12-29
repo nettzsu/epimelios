@@ -7,8 +7,7 @@
 ### Added
 
 - Run interactive sessions and Kanban reviews without a bridge when Hermes
-  runs as the Herdr owner. Set `EPIMELIOS_MODE=direct` or `mode = "direct"`
-  in the configuration file. Direct mode uses your UID and current directory.
+  runs as the Herdr owner. Direct mode uses your UID and current directory.
 - The Kanban worker creates a private `.epimelios-reviews` directory in direct
   mode. With the bridge, it can read the owner UID from the shared configuration.
 - Run `epimelios setup --client hermes` as the Herdr owner to set up the
@@ -19,8 +18,10 @@
 
 ### Changed
 
-- `epimelios ls` now uses the configured mode even for the owner. The default
-  is still `bridge`. A failed connection never switches to direct mode.
+- `epimelios ls` now uses the configured mode even for the owner. Fresh
+  installs default to direct mode. If your bridge client relied on the socket
+  alone, set `EPIMELIOS_MODE=bridge` before upgrading so it stays on the
+  bridge even when the runtime directory is missing.
 - `EPIMELIOS_KANBAN_MODE` still overrides the shared mode for Kanban.
 
 ## [0.3.1] - 2026-12-28

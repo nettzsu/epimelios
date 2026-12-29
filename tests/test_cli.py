@@ -36,6 +36,7 @@ def test_invalid_arguments_exit_before_connecting(monkeypatch, args):
 
 @pytest.mark.parametrize("action", ["take", "release"])
 def test_only_owner_can_handoff(monkeypatch, action):
+    monkeypatch.setenv("EPIMELIOS_MODE", "bridge")
     monkeypatch.delenv("EPIMELIOS_UID")
     monkeypatch.setattr(sys, "argv", ["epimelios", action, "agy-a1b2c3d4e5f6"])
     with pytest.raises(SystemExit, match="owner only"):

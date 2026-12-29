@@ -12,6 +12,7 @@ def invoke(monkeypatch, *args):
 
 
 def test_bridge_checks_only_list(monkeypatch, capsys):
+    monkeypatch.setenv("EPIMELIOS_MODE", "bridge")
     request = Mock(return_value="agy-private")
     monkeypatch.setattr(server, "request", request)
     monkeypatch.delenv("EPIMELIOS_UID")

@@ -203,7 +203,11 @@ class Defaults(unittest.TestCase):
 
         with (
             TemporaryDirectory() as project,
-            patch.dict(os.environ, {"HERDR_KANBAN_DIR": project}, clear=True),
+            patch.dict(
+                os.environ,
+                {"HERDR_KANBAN_DIR": project, "EPIMELIOS_MODE": "bridge"},
+                clear=True,
+            ),
             patch.object(executor.config, "DEFAULT_CONFIG", Path(project) / "missing"),
         ):
             with self.assertRaisesRegex(ValueError, "HERDR_AGENT_UID"):

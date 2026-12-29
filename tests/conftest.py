@@ -9,6 +9,8 @@ from epimelios import config
 def runtime(monkeypatch, tmp_path):
     for key in ("CONFIG", "MODE", "KANBAN_MODE"):
         monkeypatch.delenv(f"EPIMELIOS_{key}", raising=False)
+    monkeypatch.delenv("HERDR_AGENT_UID", raising=False)
+    monkeypatch.setattr(config, "BRIDGE_DIR", tmp_path / "run")
     monkeypatch.delenv("EPIMELIOS_SOCKET", raising=False)
     monkeypatch.setattr(config, "DEFAULT_CONFIG", tmp_path / "missing.toml")
     monkeypatch.setenv("EPIMELIOS_UID", str(os.getuid()))

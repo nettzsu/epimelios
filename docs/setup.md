@@ -16,11 +16,10 @@ Install with [uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 ```sh
 uv tool install git+https://github.com/nettzsu/epimelios.git
-export EPIMELIOS_MODE=direct
 epimelios doctor
 ```
 
-Start Hermes in this shell. New sessions use your UID and the directory
+A fresh install uses direct mode. New sessions use your UID and the directory
 where you run `epimelios start`. To stay in one project even when Hermes
 changes directories, set `export EPIMELIOS_CWD="$PWD"` before starting it.
 Use the same private `XDG_RUNTIME_DIR` for Hermes and your shell.
@@ -107,12 +106,18 @@ mode it checks the socket by asking the service to list sessions. Neither
 check starts Antigravity or verifies your sign-in. A failed bridge request
 never switches to direct mode.
 
+An existing config file, `EPIMELIOS_UID`, `EPIMELIOS_SOCKET` or the
+`/run/epimelios` directory selects the bridge unless you specify a mode.
+For legacy clients that relied on the socket alone, set `EPIMELIOS_MODE=bridge`
+in the Hermes service before upgrading. Otherwise a new process started while
+both the directory and configuration are absent will use direct mode.
+
 `EPIMELIOS_CONFIG` selects a different TOML file. Environment variables
 override the corresponding keys:
 
 | TOML key | Environment | Default |
 | --- | --- | --- |
-| `mode` | `EPIMELIOS_MODE` | `bridge` |
+| `mode` | `EPIMELIOS_MODE` | `direct` on a fresh install; `bridge` with existing configuration |
 | `uid` | `EPIMELIOS_UID` | Current UID in direct mode; required for `serve` |
 | `workdir` | `EPIMELIOS_CWD` | Current directory in direct mode; required for bridge launches |
 | `socket` | `EPIMELIOS_SOCKET` | `/run/epimelios/bridge.sock` |

@@ -11,7 +11,7 @@ def parse_args():
     parser = argparse.ArgumentParser(
         prog="epimelios",
         allow_abbrev=False,
-        epilog="Set EPIMELIOS_MODE to bridge (default) or direct (owner only).",
+        epilog="Fresh installs use direct mode. Set EPIMELIOS_MODE=bridge for a separate account.",
     )
     parser.add_argument(
         "--version", action="store_true", help="show the installed version"
