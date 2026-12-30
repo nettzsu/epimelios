@@ -9,9 +9,9 @@
     alt="CI"
     src="https://img.shields.io/github/actions/workflow/status/nettzsu/epimelios/ci.yml?style=flat-square&amp;labelColor=000&amp;color=fff&amp;label=ci"
   /></a>
-  <a href="https://github.com/nettzsu/epimelios/releases"><img
-    alt="Releases"
-    src="https://img.shields.io/github/v/release/nettzsu/epimelios?style=flat-square&amp;labelColor=000&amp;color=fff"
+  <a href="https://pypi.org/project/epimelios/"><img
+    alt="PyPI"
+    src="https://img.shields.io/pypi/v/epimelios?style=flat-square&amp;label=PyPI&amp;labelColor=000&amp;color=fff"
   /></a>
   <a href="LICENSE"><img
     alt="License: Apache-2.0"
