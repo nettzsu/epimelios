@@ -12,10 +12,10 @@ The owner needs [herdr-core](https://herdr.dev/core/) (`hc`) and Antigravity
 ## One account
 
 Install with [uv](https://docs.astral.sh/uv/getting-started/installation/)
-(Python 3.11+ and Git). From the project you want Antigravity to work in:
+(Python 3.11+). From the project you want Antigravity to work in:
 
 ```sh
-uv tool install git+https://github.com/nettzsu/epimelios.git
+uv tool install epimelios
 epimelios doctor
 ```
 
@@ -35,7 +35,7 @@ needs `hc` and `agy`. From the project directory, run the second command
 **only as the owner**. Replace `hermes` with the trusted client account.
 
 ```sh
-uv tool install git+https://github.com/nettzsu/epimelios.git
+uv tool install epimelios
 epimelios setup --client hermes
 ```
 
