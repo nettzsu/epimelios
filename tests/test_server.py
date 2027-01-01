@@ -22,6 +22,9 @@ def test_non_owner_cannot_serve(monkeypatch):
 @pytest.mark.parametrize(
     "data",
     [
+        b'["start", "sh"]\n',
+        b'["start", "codex", "--yolo"]\n',
+        b'["status", "codex-a1b2c3d4e5f6"]\n',
         b"{}\n",
         b"[1]\n",
         b'["ls"]',
@@ -118,7 +121,7 @@ def test_request_alarm_during_stop_returns_error(endpoint, monkeypatch):
             return json.dumps(
                 {
                     "name": name,
-                    "argv": core.agent.program(),
+                    "argv": core.antigravity.program(),
                     "labels": {"owner": "epimelios"},
                     "state": "live",
                 }

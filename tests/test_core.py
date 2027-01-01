@@ -37,8 +37,48 @@ def hc(monkeypatch, session):
     return mock
 
 
+def test_bridge_codex_requires_explicit_path(hc, monkeypatch, tmp_path):
+    monkeypatch.delenv("EPIMELIOS_CODEX", raising=False)
+    monkeypatch.setattr("shutil.which", lambda _: "/bin/codex")
+    with pytest.raises(ValueError, match="not enabled"):
+        core.manage(["start", "codex"])
+    hc.assert_not_called()
+    path = tmp_path / "bridge.toml"
+    path.write_text('programs.codex = "/trusted/codex"')
+    monkeypatch.setenv("EPIMELIOS_CONFIG", str(path))
+    assert core.manage(["start", "codex"]).startswith("codex-")
+    assert "/trusted/codex" in hc.call_args.args
+
+
+def test_codex_session(hc, session, monkeypatch):
+    monkeypatch.setenv("EPIMELIOS_CODEX", "/opt/bin/codex")
+    name = core.manage(["start", "codex"], direct=True)
+    assert name.startswith("codex-")
+    argv = [
+        "/opt/bin/codex",
+        "--no-daemon",
+        "--sandbox",
+        "workspace-write",
+        "--ask-for-approval",
+        "on-request",
+    ]
+    assert hc.call_args.args[-len(argv) :] == tuple(argv)
+    session.update(name=name, argv=argv, status={"app": "codex", "state": "idle"})
+    assert core.manage(["ls"], direct=True) == name
+    core.manage(["send", name, "review this"], direct=True)
+    hc.assert_called_with("send", "--if", "idle", "--", name, "review this")
+    for key, value in [("app", "antigravity"), ("state", "blocked"), ("state", "done")]:
+        session["status"] = {"app": "codex", "state": "idle", key: value}
+        with pytest.raises(ValueError):
+            core.manage(["send", name, "review this"], direct=True)
+        hc.assert_called_with("get", "--json", name)
+    session["argv"] = ["/opt/bin/codex"]
+    with pytest.raises(ValueError, match="not a managed"):
+        core.manage(["stop", name], direct=True)
+
+
 def test_session_lifecycle(hc, session, monkeypatch):
-    monkeypatch.setattr(core.agent, "new_name", lambda: NAME)
+    monkeypatch.setattr(core.antigravity, "new_name", lambda: NAME)
     assert core.manage(["start"]) == NAME
     hc.assert_called_once_with(
         "run",
@@ -105,7 +145,7 @@ def test_take_blocks_access_until_release(hc, monkeypatch):
 def test_old_attach_failure_preserves_new_take(hc, monkeypatch):
     def fail_after_retake():
         with core.session_lock(wait=False):
-            assert core.valid(NAME).exists()
+            assert core._marker(NAME).exists()
         core.handoff("release", NAME)
         core.handoff("take", NAME)
         return 1
@@ -133,7 +173,7 @@ def test_nonzero_attach_keeps_manual_control(hc, monkeypatch, tmp_path):
 @pytest.mark.parametrize("already_manual", [True, False])
 def test_failed_spawn_restores_previous_ownership(hc, already_manual):
     if already_manual:
-        core.valid(NAME).touch()
+        core._marker(NAME).touch()
     # The fixture points EPIMELIOS_HC at a missing executable.
     with pytest.raises(ValueError, match="attach failed"):
         core.handoff("take", NAME)

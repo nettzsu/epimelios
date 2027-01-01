@@ -35,6 +35,9 @@ def parse_args():
         help="Linux user allowed to connect to the bridge",
     )
     install.add_argument(
+        "--codex", action="store_true", help="allow the client to start Codex sessions"
+    )
+    install.add_argument(
         "--workdir",
         type=Path,
         default=Path("."),
@@ -66,7 +69,7 @@ def parse_args():
     worker = commands.add_parser(
         "kanban",
         help="run a Hermes Kanban review worker",
-        description="Review one ready task assigned to antigravity on the herdr board. Set EPIMELIOS_HERMES_PYTHON to the absolute path of Hermes Python if installed separately.",
+        description="Review one ready task on the herdr board using its assignee (antigravity or codex). Set EPIMELIOS_HERMES_PYTHON to the absolute path of Hermes Python if installed separately.",
         allow_abbrev=False,
     )
     worker.add_argument(
@@ -74,7 +77,14 @@ def parse_args():
         action="store_true",
         help="process cards serially and poll every five seconds when idle",
     )
-    commands.add_parser("start", help="start a sandboxed session")
+    start = commands.add_parser("start", help="start a sandboxed session")
+    for command in (start, diagnostics):
+        command.add_argument(
+            "agent",
+            nargs="?",
+            choices=tuple(core.AGENTS),
+            help="agent to use (default: antigravity)",
+        )
     commands.add_parser("ls", help="list managed sessions")
     for name, description in (
         ("status", "show session status as JSON"),
@@ -102,6 +112,8 @@ def parse_args():
         )
         argv = ["bridge", action, *argv[1:]]
     args = parser.parse_args(argv)
+    if args.command == "doctor" and args.kanban and args.agent:
+        parser.error("--kanban checks all agents; omit the agent name")
     if args.version and args.command:
         parser.error("expected a single operation")
     if not args.version and not args.command:
@@ -124,7 +136,12 @@ def main():
 
             try:
                 if args.action == "install":
-                    setup.install(args.client, args.workdir, dry_run=args.dry_run)
+                    setup.install(
+                        args.client,
+                        args.workdir,
+                        dry_run=args.dry_run,
+                        codex=args.codex,
+                    )
                 else:
                     setup.uninstall(dry_run=args.dry_run, legacy=args.legacy)
             except subprocess.CalledProcessError as exc:
@@ -133,7 +150,7 @@ def main():
                     f"bridge {args.action} stopped at {program} (exit {exc.returncode})"
                 )
         elif args.command == "doctor" and not args.kanban:
-            doctor.run()
+            doctor.run(agent=args.agent or "antigravity")
         elif args.command in ("kanban", "doctor"):
             python = os.environ.get("EPIMELIOS_HERMES_PYTHON")
             if python:
@@ -164,6 +181,8 @@ def main():
             core.handoff(args.command, args.name)
         else:
             request = [args.command]
+            if args.command == "start" and args.agent:
+                request.append(args.agent)
             if hasattr(args, "name"):
                 request.append(args.name)
             if args.command == "send":

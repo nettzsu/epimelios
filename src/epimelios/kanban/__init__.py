@@ -13,11 +13,10 @@ from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.kanban_db_workspace import resolve_workspace, set_workspace_path
 from hermes_cli.profiles_run_elsewhere import profile_exists_here
 
-from epimelios import config, executor
+from epimelios import config, core, executor
 
 log = logging.getLogger(__name__)
 BOARD = "herdr"
-AGENT = "antigravity"
 
 
 def agent_uid():
@@ -67,22 +66,30 @@ class AttemptFailed(RuntimeError):
 def check_board():
     if not kb.board_exists(BOARD):
         raise RuntimeError("Create the herdr board first")
-    if profile_exists_here(AGENT):
-        raise RuntimeError("The antigravity assignee must not be a Hermes profile")
+
+
+def available_agents():
+    return {agent for agent in core.AGENTS if not profile_exists_here(agent)}
 
 
 def run_once():
-    """Handle at most one ready card on the dedicated board."""
+    """Claim at most one runnable card in board priority order."""
     check_board()
+    eligible = available_agents()
+    failures = {}
     with kb.scoped_current_board(BOARD), connect_closing(board=BOARD) as conn:
-        for card in kb.list_tasks(conn, status="ready", assignee=AGENT):
+        for card in kb.list_tasks(conn, status="ready"):
+            agent = card.assignee
+            if agent not in eligible or agent in failures:
+                continue
             try:
-                executor.check_ready(config.mode(kanban=True))
+                executor.check_ready(config.mode(kanban=True), agent)
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
-                raise BackendUnavailable(f"Cannot reach backend: {exc}") from exc
+                failures[agent] = str(exc)
+                continue
             token = f"epimelios:{uuid4().hex}"
             task = kb.claim_task(
-                conn, card.id, claimer=token, expect_assignee=AGENT, ttl_seconds=900
+                conn, card.id, claimer=token, expect_assignee=agent, ttl_seconds=900
             )
             if task is None:
                 continue
@@ -91,6 +98,10 @@ def run_once():
             if not run(Claim(conn, task, token)):
                 raise AttemptFailed(f"Check card {task.id} and its exchange directory")
             return True
+    if failures:
+        raise BackendUnavailable(
+            "; ".join(f"{name}: {reason}" for name, reason in failures.items())
+        )
     return False
 
 
@@ -181,7 +192,7 @@ class ClaimLost(Exception):
 
 def run(claim):
     try:
-        return _review(claim)
+        return _review(claim, claim.task.assignee)
     except ClaimLost:
         log.warning("Claim lost for %s; inspect session before retrying", claim.task_id)
         return False
@@ -192,13 +203,15 @@ def run(claim):
         return False
 
 
-def _review(claim):
+def _review(claim, agent):
+    label = "Codex" if agent == "codex" else "Antigravity"
+
     def progress(session, state):
         if not claim.heartbeat(f"{session}: {state}"):
             raise ClaimLost
 
     try:
-        if not claim.heartbeat("Preparing Antigravity session"):
+        if not claim.heartbeat(f"Preparing {label} session"):
             return False
         if not re.fullmatch(r"[a-zA-Z0-9_-]+", claim.task_id):
             raise ValueError("Invalid task ID")
@@ -206,6 +219,7 @@ def _review(claim):
         workspace = claim.prepare()
         result = executor.execute(
             claim.assignment(),
+            agent=agent,
             directory=folder,
             agent_uid=agent_uid(),
             progress=progress,
@@ -214,7 +228,7 @@ def _review(claim):
         artifact = Path(mkdtemp(dir=workspace, prefix="review-")) / "result.md"
         artifact.write_bytes(result.report)
         accepted = claim.request_review(
-            "Antigravity review finished. Check the report before approving.",
+            f"{label} review finished. Check the report before approving.",
             metadata={
                 "artifacts": [str(artifact)],
                 "session": result.session,
@@ -234,7 +248,7 @@ def _review(claim):
     ) as exc:
         reason = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
         claim.block(
-            f"Antigravity: {reason}. Check task-{claim.task_id}/session before retrying."
+            f"{label}: {reason}. Check task-{claim.task_id}/session before retrying."
         )
         return False
     if not accepted:

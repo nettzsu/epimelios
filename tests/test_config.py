@@ -78,7 +78,7 @@ def test_runtime_uses_private_xdg_directory(monkeypatch, tmp_path):
 def test_shared_runtime_rejected(tmp_path):
     tmp_path.chmod(0o755)
     with pytest.raises(ValueError, match="runtime directory"):
-        core.valid("agy-a1b2c3d4e5f6")
+        core._marker("agy-a1b2c3d4e5f6")
 
 
 @pytest.mark.parametrize("name", ["hc", "agy"])

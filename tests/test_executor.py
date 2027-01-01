@@ -23,12 +23,47 @@ class Execution(unittest.TestCase):
         self.folder = self.shared / "attempt"
 
     def execute(self, **kwargs):
+        kwargs.setdefault("agent", "antigravity")
         return executor.execute(
             "Report broken links.",
             directory=self.folder,
             agent_uid=os.getuid(),
             **kwargs,
         )
+
+    def test_codex_review(self):
+        name = "codex-123456abcdef"
+
+        def request(op, *args):
+            if op == "start":
+                self.assertEqual(args, ("codex",))
+                return name
+            if op == "status":
+                done = (self.folder / "result.md").exists()
+                row = dict_status("done" if done else "idle", int(done))
+                row["status"]["app"] = "codex"
+                return json.dumps(row)
+            if op == "send":
+                self.assertEqual(args[0], name)
+                self.assertIn("read-only file commands", args[1])
+                (self.folder / "result.md").write_text("Checked")
+            return ""
+
+        with (
+            patch.object(executor, "_bridge", side_effect=request),
+            patch("time.sleep"),
+        ):
+            self.assertEqual(self.execute(agent="codex").report, b"Checked")
+
+    def test_wrong_agent_session_is_not_used(self):
+        with (
+            patch.object(
+                executor, "_bridge", return_value="agy-123456abcdef"
+            ) as request,
+            self.assertRaisesRegex(ValueError, "Invalid session"),
+        ):
+            self.execute(agent="codex")
+        request.assert_called_once_with("start", "codex")
 
     def test_direct_requires_owner(self):
         with (
@@ -61,7 +96,7 @@ class Execution(unittest.TestCase):
             return ""
 
         with (
-            patch.object(executor.antigravity, "new_name", return_value=session),
+            patch.object(executor.core.antigravity, "new_name", return_value=session),
             patch.object(executor.core, "call", side_effect=hc) as calls,
             patch.object(
                 executor.server, "request", side_effect=AssertionError("socket used")
@@ -100,7 +135,7 @@ class Execution(unittest.TestCase):
                 self.fail("Unexpected poll")
 
         with (
-            patch.object(executor.antigravity, "new_name", return_value=name),
+            patch.object(executor.core.antigravity, "new_name", return_value=name),
             patch.object(executor.core, "call", side_effect=hc) as calls,
             patch("subprocess.Popen") as attach,
             patch("time.sleep", side_effect=takeover),
@@ -301,7 +336,7 @@ class Execution(unittest.TestCase):
             self.assertRaisesRegex(RuntimeError, "agy-123456abcdef"),
         ):
             self.execute()
-        bridge.assert_called_once_with("start")
+        bridge.assert_called_once_with("start", "antigravity")
 
     def test_busy_read_retries_but_not_send(self):
         with (

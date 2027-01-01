@@ -1,14 +1,15 @@
 # Hermes Kanban worker
 
-Assign a task on the `herdr` board to `antigravity`. Once the task is
-`ready`, the worker opens an Antigravity session and sends the title and
+Assign a task on the `herdr` board to `antigravity` or `codex`. Once the
+task is `ready`, the worker opens a session and sends the title and
 body. It attaches the report as `result.md` and moves the task to `review`.
 The worker doesn't choose a reviewer. On first submission, the task stays
-assigned to `antigravity`. If you request changes, the next prompt includes
+assigned to the original agent. If you request changes, the next prompt includes
 your feedback. Hermes reuses the reviewer recorded when changes were requested.
 
-Use a trusted board and working directory. The prompt asks Antigravity to
-review files without changing them, but it doesn't prevent writes.
+Use a trusted board and working directory. The review instructions are not a
+security boundary. Codex runs with workspace write access; its prompt permits
+read-only file commands and asks it to write only the report.
 
 ## Connect to Hermes
 
@@ -33,14 +34,14 @@ Set `HERMES_HOME` to the home that owns the board. For a first test, use a
 disposable home. Keep the Hermes dispatcher running to handle dependencies
 and recover stale claims.
 
-Don't create an `antigravity` profile on any host that dispatches work from
-this board. Hermes skips tasks without a matching profile, leaving them for
-epimelios. The worker refuses to start if it finds that profile locally.
+Reserve `antigravity` and `codex` for the worker on hosts that dispatch
+this board. The worker skips names that match a local Hermes profile,
+unknown assignees and unassigned cards.
 
 ## Configure the worker
 
 Choose a managed `scratch` workspace for each task. The worker blocks other
-workspace types. Antigravity runs in the working directory configured for
+workspace types. The agent runs in the working directory configured for
 epimelios, not in the scratch workspace.
 
 ### Direct mode
@@ -62,7 +63,7 @@ Keep the exchange directory out of version control. Use the same private
 `EPIMELIOS_KANBAN_MODE`, it overrides `EPIMELIOS_MODE` for the worker and
 `doctor --kanban` only. Unset it to use the same mode for both workflows.
 
-### Bridge mode (default)
+### Bridge mode
 
 [Set up the bridge](../../../docs/setup.md#separate-accounts) first. The
 worker runs as the Hermes user. Set `HERDR_KANBAN_DIR` to an absolute
@@ -96,8 +97,14 @@ that the other account can write a report.
 hermes kanban boards create herdr
 epimelios doctor --kanban
 hermes kanban --board herdr create "Review the README" --assignee antigravity --workspace scratch
+hermes kanban --board herdr create "Review the tests" --assignee codex --workspace scratch
 epimelios kanban --watch
 ```
+
+One worker handles both agents in board priority order. If an executable is
+missing or the bridge disallows an agent, its cards stay `ready` while the
+worker checks the next card. It never substitutes another agent. The doctor
+reports each agent separately and succeeds if at least one is available.
 
 Without `--watch`, the worker handles at most one card and exits. With it,
 the worker processes one at a time and polls every five seconds when idle.
@@ -136,7 +143,7 @@ posts a warning. Check the original report before approving the task.
 You can call `execute()` without Hermes. Set `HERDR_KANBAN_DIR` and
 `HERDR_AGENT_UID` explicitly for this example. Install epimelios with Python 3.11+
 and pass an unused absolute path under the exchange directory and the UID of
-the account running Antigravity. For direct access, pass `mode="direct"` to
+the account running the agent. Specify the agent explicitly. For direct access, pass `mode="direct"` to
 `execute()`; only the Kanban worker reads `EPIMELIOS_KANBAN_MODE`.
 
 ```python
@@ -148,7 +155,9 @@ from epimelios.executor import execute
 exchange = Path(os.environ["HERDR_KANBAN_DIR"])
 uid = int(os.environ["HERDR_AGENT_UID"])
 
-result = execute("Review the README.", directory=exchange / "review-1", agent_uid=uid)
+result = execute(
+    "Review the README.", agent="codex", directory=exchange / "review-1", agent_uid=uid
+)
 print(result.report.decode("utf-8"))
 ```
 

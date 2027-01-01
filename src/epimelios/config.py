@@ -27,7 +27,7 @@ def _load(path, *, optional):
         raise ValueError(f"{path}: expected a [programs] table")  # noqa: TRY004 - invalid file content
     for key in data.keys() - {"uid", "workdir", "socket", "mode"}:
         raise ValueError(f"{path}: unknown setting {key}")
-    for key in programs.keys() - {"hc", "agy"}:
+    for key in programs.keys() - {"hc", "agy", "codex"}:
         raise ValueError(f"{path}: unknown program {key}")
     settings = data | programs
     for key, value in settings.items():
@@ -112,6 +112,10 @@ def runtime_dir():
     ):
         raise ValueError(f"expected a private runtime directory: {path}")
     return path
+
+
+def codex_enabled():
+    return _setting("EPIMELIOS_CODEX", "codex") is not None
 
 
 def executable(name):

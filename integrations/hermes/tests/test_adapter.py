@@ -30,6 +30,7 @@ class Adapter(unittest.TestCase):
             )
         )
         self.claim = Mock(task_id="t_abc", run_id=7, workspace=str(root))
+        self.claim.task.assignee = "antigravity"
         self.claim.prepare.return_value = root
         self.claim.assignment.return_value = "Inspect docs\n\nReport broken links.\n"
         self.claim.heartbeat.return_value = True
@@ -84,7 +85,8 @@ class Adapter(unittest.TestCase):
         self.claim.block.assert_not_called()
 
     def test_review_handoff(self):
-        def execute(assignment, *, directory, agent_uid, progress, mode):
+        def execute(assignment, *, directory, agent_uid, progress, mode, agent):
+            self.assertEqual(agent, "antigravity")
             self.assertEqual(mode, "bridge")
             self.assertEqual(assignment, "Inspect docs\n\nReport broken links.\n")
             self.assertEqual(agent_uid, os.getuid())

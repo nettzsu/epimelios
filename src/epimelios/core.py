@@ -1,10 +1,13 @@
 import fcntl
 import json
+import shutil
 import subprocess
 from contextlib import contextmanager
 
 from . import config
-from .adapters import antigravity as agent
+from .adapters import antigravity, codex
+
+AGENTS = {agent.APP: agent for agent in (antigravity, codex)}
 
 LABEL = "owner=epimelios"
 
@@ -31,14 +34,26 @@ def call(*args):
     return p.stdout
 
 
-def valid(name):
-    if not agent.NAME.fullmatch(name):
-        raise ValueError("expected a managed session name")
+def _enabled(agent, *, direct):
+    return agent is not codex or direct or config.codex_enabled()
+
+
+def _agent(name, *, direct):
+    for agent in AGENTS.values():
+        if agent.NAME.fullmatch(name) and _enabled(agent, direct=direct):
+            return agent
+    return None
+
+
+def _marker(name):
     return config.runtime_dir() / (name + ".manual")
 
 
-def lookup(name):
-    marker = valid(name)
+def lookup(name, *, direct=False):
+    agent = _agent(name, direct=direct)
+    if agent is None:
+        raise ValueError("expected a managed session name")
+    marker = _marker(name)
     info = json.loads(call("get", "--json", name))
     if (
         info.get("name") != name
@@ -47,11 +62,27 @@ def lookup(name):
         or info.get("keep")
     ):
         raise ValueError("not a managed terminal")
-    return info, marker
+    return info, marker, agent
 
 
 def manage(args, *, direct=False):
-    if args == ["start"]:
+    if (
+        args == ["start"]
+        or (len(args) == 2 and args[0] == "start")
+        or (len(args) == 2 and args[0] == "doctor")
+    ):
+        agent = AGENTS.get(args[1]) if len(args) == 2 else antigravity
+        if agent is None:
+            raise ValueError("unsupported agent")
+        if not _enabled(agent, direct=direct):
+            raise ValueError(
+                "Codex is not enabled on this bridge; configure programs.codex"
+            )
+        if args[0] == "doctor":
+            if not shutil.which(agent.program()[0]):
+                raise ValueError(f"Check the owner's {agent.APP} executable")
+            call("ls", "--json", "--label", LABEL)
+            return ""
         name = agent.new_name()
         call(
             "run",
@@ -73,14 +104,14 @@ def manage(args, *, direct=False):
         return "\n".join(
             r["name"]
             for r in rows
-            if agent.NAME.fullmatch(r.get("name") or "") and "/" not in r["address"]
+            if _agent(r.get("name") or "", direct=direct) and "/" not in r["address"]
         )
     if len(args) < 2:
         raise ValueError("missing arguments; see epimelios --help")
     op, name, *rest = args
     if op not in ("read", "status", "stop", "send"):
         raise ValueError("unsupported request")
-    info, marker = lookup(name)
+    info, marker, agent = lookup(name, direct=direct)
     manual = marker.exists()
     if op == "status" and not rest:
         return json.dumps(
@@ -100,13 +131,13 @@ def manage(args, *, direct=False):
             call("kill", name)
         return call("rm", name)
     if op == "send" and len(rest) == 1:
-        return call(*agent.prompt_args(name, rest[0], info.get("status") or {}))
+        return call(*_prompt_args(agent, name, rest[0], info.get("status") or {}))
     raise ValueError("unsupported request")
 
 
 def handoff(action, name):
     with session_lock(wait=True):
-        _, marker = lookup(name)
+        _, marker, _ = lookup(name, direct=config.mode() == "direct")
         if action == "release":
             marker.unlink(missing_ok=True)
             return
@@ -126,3 +157,17 @@ def handoff(action, name):
             raise ValueError(
                 f"attach failed (status {code}); control not released automatically"
             )
+
+
+def _prompt_args(agent, name, text, status):
+    if (
+        not text.strip()
+        or text.lstrip().startswith(("!", "/"))
+        or not text.isprintable()
+    ):
+        raise ValueError("one plain-text prompt required")
+    if status.get("app") != agent.APP:
+        raise ValueError("agent not ready")
+    if status.get("state") != "idle":
+        raise ValueError("agent must be idle to receive a prompt")
+    return ("send", "--if", "idle", "--", name, text)

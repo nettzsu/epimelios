@@ -20,9 +20,13 @@ def test_prompt_reaches_bridge_as_one_argument(monkeypatch):
     [
         ["send", "name"],
         ["ls", "extra"],
+        ["start", "/bin/sh"],
         ["--serve"],
         ["kanban", "--wat"],
         ["kanban", "extra"],
+        ["kanban", "codex"],
+        ["kanban", "antigravity"],
+        ["doctor", "--kanban", "codex"],
         ["--version", "ls"],
         ["serve", "extra"],
     ],
@@ -78,6 +82,8 @@ def test_kanban_uses_explicit_interpreter(monkeypatch):
     "args",
     [
         ["start"],
+        ["start", "codex"],
+        ["start", "antigravity"],
         ["ls"],
         ["status", "name"],
         ["read", "name"],

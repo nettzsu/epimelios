@@ -26,6 +26,25 @@ def host(tmp_path, monkeypatch):
     return tmp_path
 
 
+def test_codex_setup_is_opt_in(host, monkeypatch, capsys):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "epimelios",
+            "bridge",
+            "install",
+            "--client",
+            "hermes",
+            "--codex",
+            "--dry-run",
+        ],
+    )
+    cli.main()
+    assert 'codex = "/usr/local/bin/codex"' in capsys.readouterr().out
+    setup._admin.assert_not_called()
+
+
 def test_preview(host, monkeypatch, capsys):
     monkeypatch.setattr(
         sys,

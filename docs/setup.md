@@ -1,18 +1,25 @@
 # Setup
 
-Choose the account that will run Antigravity. This guide calls it the owner.
+Choose the account that will run the agent. This guide calls it the owner.
 
 - **Hermes runs as the owner:** use [direct mode](#one-account). No service or root access required.
 - **Hermes has its own Linux account:** use the [bridge](#separate-accounts) on the same host.
 - **NixOS with a separate Hermes account:** skip the manual steps and use the [NixOS module](#nixos-module).
 
-The owner needs [herdr-core](https://herdr.dev/core/) (`hc`) and Antigravity
-(`agy`, requires glibc). Run `agy` once as the owner to sign in.
+The owner needs [herdr-core](https://herdr.dev/core/) (`hc`) and at least one
+agent. Sign in as the owner and open the project in that CLI first to handle
+any trust prompts.
+
+- Antigravity (`agy`, requires glibc) runs with `--sandbox`. It is the default
+  for interactive sessions. Kanban uses the card’s assignee.
+- Codex CLI (`codex`) runs with `--no-daemon --sandbox workspace-write
+  --ask-for-approval on-request`. It can edit files in the workspace.
+  Use `epimelios doctor codex` and `epimelios start codex` for this agent.
 
 ## One account
 
 Install with [uv](https://docs.astral.sh/uv/getting-started/installation/)
-(Python 3.11+). From the project you want Antigravity to work in:
+(Python 3.11+). From the project you want the agent to work in:
 
 ```sh
 uv tool install epimelios
@@ -31,13 +38,18 @@ accessing Herdr. Continue to [Connect Hermes](#connect-hermes).
 ## Separate accounts
 
 On Linux with systemd, install the CLI under both accounts. Only the owner
-needs `hc` and `agy`. From the project directory, run the second command
+needs `hc` and the agent CLI. From the project directory, run the second command
 **only as the owner**. Replace `hermes` with the trusted client account.
 
 ```sh
 uv tool install epimelios
 epimelios bridge install --client hermes
 ```
+
+To allow Codex on a new bridge, add `--codex` to `epimelios bridge install --client hermes`.
+This works without `agy`. On an existing bridge, set `codex` to the absolute
+path of the owner's executable under `[programs]` in `/etc/epimelios/config.toml`
+and restart `epimelios.service`. Installing Codex alone does not grant access.
 
 Use `--dry-run` to preview the files and permissions without invoking sudo.
 The command uses the current directory unless you pass `--workdir PATH`.
@@ -83,7 +95,7 @@ project files and review reports alone.
 
 ## NixOS module
 
-Install `herdr-core` and `antigravity-cli` system-wide. Sign in to `agy` as
+Install `herdr-core` and your agent CLI system-wide. Sign in as
 the session owner and enable lingering for that user. The module adds the
 `hermes` account to the `epimelios` group.
 
@@ -105,6 +117,15 @@ services.epimelios = {
   uid = 1000; # replace with the output of `id -u <username>`
   workdir = "/home/<username>/projects";
 };
+```
+
+For Codex, also declare the executable path in the host configuration:
+
+```nix
+environment.etc."epimelios/config.toml".text = ''
+  [programs]
+  codex = "/run/current-system/sw/bin/codex"
+'';
 ```
 
 Omit `uid` if you already set `users.users.<username>.uid` in NixOS.
@@ -133,7 +154,7 @@ worker instructions instead. The worker doesn't need the skill.
 Run `epimelios doctor` in the same environment as Hermes. In direct mode
 it checks the owner, runtime directory, project and executables. In bridge
 mode it checks the socket by asking the service to list sessions. Neither
-check starts Antigravity or verifies your sign-in. A failed bridge request
+check starts an agent or verifies your sign-in. A failed bridge request
 never switches to direct mode.
 
 An existing config file, `EPIMELIOS_UID`, `EPIMELIOS_SOCKET` or the
@@ -153,6 +174,7 @@ override the corresponding keys:
 | `socket` | `EPIMELIOS_SOCKET` | `/run/epimelios/bridge.sock` |
 | `programs.hc` | `EPIMELIOS_HC` | Search `PATH` |
 | `programs.agy` | `EPIMELIOS_AGY` | Search `PATH` |
+| `programs.codex` | `EPIMELIOS_CODEX` | Search `PATH` in direct mode; disabled on the bridge |
 
 Use absolute paths. In a split setup, keep the owner's executables and
 configuration outside directories writable by Hermes.

@@ -7,7 +7,7 @@ from epimelios import config
 
 @pytest.fixture(autouse=True)
 def runtime(monkeypatch, tmp_path):
-    for key in ("CONFIG", "MODE", "KANBAN_MODE"):
+    for key in ("CONFIG", "MODE", "KANBAN_MODE", "CODEX"):
         monkeypatch.delenv(f"EPIMELIOS_{key}", raising=False)
     monkeypatch.delenv("HERDR_AGENT_UID", raising=False)
     monkeypatch.setattr(config, "BRIDGE_DIR", tmp_path / "run")

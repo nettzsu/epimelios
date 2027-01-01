@@ -1,27 +1,29 @@
 ---
 name: epimelios
-description: Use when delegating to Antigravity through epimelios.
+description: Use when delegating to Antigravity or Codex via epimelios.
 ---
 
-Use `epimelios` in the configured environment. Run `epimelios doctor` to
+Use `epimelios` in the configured environment. Run `epimelios doctor`
+(`epimelios doctor codex` for Codex) to
 check connectivity. If the bridge is unavailable, report the error. Never
 switch modes or call `hc` to bypass a failed request.
 
 ## Delegate a task
 
-1. Run `epimelios start` and keep the returned session name. Reuse an existing
-   session only if the user identifies it. `epimelios ls` lists managed sessions.
+1. Run `epimelios start` for Antigravity or `epimelios start codex` for Codex.
+   Keep the returned name. Only reuse a session the user identifies.
 2. Run `epimelios status <NAME>`. Record `turn`. Send only when `manual` is
-   false, `status.app` is `antigravity` and `status.state` is `idle`.
+   false, `status.app` matches the chosen agent (`antigravity` or `codex`)
+   and `status.state` is `idle`.
 3. Run `epimelios send <NAME> <TEXT>`. Pass one quoted line of plain text
    with the task, working directory and acceptance criteria. Do not send
    secrets, shell escapes or slash commands.
-4. `send` returns before Antigravity replies. Wait for `turn` to advance and
+4. `send` returns before the agent replies. Wait for `turn` to advance and
    `status.state` to reach `done`. If `send` times out, check whether the
-   prompt arrived before retrying. If Antigravity needs approval, ask the owner.
+   prompt arrived before retrying. If the agent needs approval, ask the owner.
 5. Run `epimelios read <NAME>` to inspect the last 40 terminal lines. Verify
-   the result before reporting success. Wait for `idle` before sending another
-   prompt.
+   the result before reporting success. Reading can clear `done`; recheck
+   status and wait for `idle` before sending another prompt.
 
 ## Hand control back
 

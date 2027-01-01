@@ -28,9 +28,9 @@
 You can delegate work interactively, run automated reviews through Hermes
 Kanban, and take over a live session without restarting the agent.
 
-Antigravity is currently the only supported agent. It runs under your account
-with `--sandbox`. If Hermes runs under a separate account, the bridge limits
-its access to sessions managed by epimelios.
+Interactive sessions support Antigravity and [Codex CLI](https://developers.openai.com/codex/cli/).
+If Hermes runs under a separate account,
+the bridge limits its access to sessions managed by epimelios.
 
 ## Setup
 
@@ -47,8 +47,8 @@ Ask Hermes:
 > Start Antigravity with epimelios and ask it to review the README.
 > Don't change any files. Leave the session open and tell me its name.
 
-Hermes waits for Antigravity to report `idle` before sending the prompt.
-It reads the reply once the new turn reaches `done`.
+Ask for Codex instead to use `epimelios start codex`. Without an agent name,
+`epimelios start` launches Antigravity.
 
 To take over, run this on the same host with the name Hermes gave you:
 
@@ -69,8 +69,6 @@ When you're done, ask Hermes to stop the session.
 ### Kanban
 
 The [Hermes Kanban worker](integrations/hermes/kanban/README.md) picks up
-`ready` tasks assigned to `antigravity` on the `herdr` board. It attaches
-`result.md` to each task and moves it to `review`.
-
-Run `epimelios kanban --watch` alongside Hermes, either through the bridge
-or directly as the Herdr owner.
+`ready` tasks on the `herdr` board, attaches `result.md` and moves the task
+to `review`. Run `epimelios kanban --watch` once. Each task’s assignee
+(`antigravity` or `codex`) selects the agent.

@@ -22,6 +22,19 @@ def test_bridge_checks_only_list(monkeypatch, capsys):
     assert "bridge" in out and "agy-private" not in out
 
 
+def test_bridge_codex_checks_owner_program(monkeypatch, capsys):
+    monkeypatch.setattr(server, "request", lambda args: core.manage(args))
+    call = Mock(return_value='{"terminals": []}')
+    monkeypatch.setattr(core, "call", call)
+    with pytest.raises(SystemExit):
+        invoke(monkeypatch, "codex")
+    assert "not enabled" in capsys.readouterr().err
+    call.assert_not_called()
+    monkeypatch.setenv("EPIMELIOS_CODEX", sys.executable)
+    invoke(monkeypatch, "codex")
+    call.assert_called_once_with("ls", "--json", "--label", core.LABEL)
+
+
 def test_missing_bridge_reports_socket(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("EPIMELIOS_SOCKET", str(tmp_path / "absent.sock"))
     with pytest.raises(SystemExit) as exc:
@@ -39,6 +52,15 @@ def test_direct_reports_multiple_failures_without_start(monkeypatch, capsys):
     assert exc.value.code == 1
     err = capsys.readouterr().err
     assert "EPIMELIOS_CWD" in err and "hc" in err and "agy" in err
+
+
+def test_direct_codex_without_agy(monkeypatch, tmp_path):
+    monkeypatch.setenv("EPIMELIOS_MODE", "direct")
+    monkeypatch.setenv("EPIMELIOS_CWD", str(tmp_path))
+    for key in ("HC", "CODEX"):
+        monkeypatch.setenv("EPIMELIOS_" + key, sys.executable)
+    monkeypatch.setattr(core, "call", Mock(return_value='{"terminals": []}'))
+    invoke(monkeypatch, "codex")
 
 
 def test_direct_probes_only_ls(monkeypatch, tmp_path):

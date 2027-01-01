@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import config, executor
+from . import config, core, executor
 
 
 def _owner():
@@ -27,7 +27,7 @@ def _workdir():
     return path
 
 
-def run(*, kanban=False):
+def run(*, kanban=False, agent="antigravity"):
     mode = config.mode(kanban=kanban)
     print(f"mode: {mode}")
     failed = False
@@ -43,7 +43,7 @@ def run(*, kanban=False):
             print(f"ok   {label}" + (f": {value}" if value is not None else ""))
 
     if kanban:
-        from .kanban import check_board
+        from .kanban import available_agents, check_board
         from .kanban.runner import check_settings
 
         check("worker settings", check_settings)
@@ -53,11 +53,33 @@ def run(*, kanban=False):
         check("private runtime", config.runtime_dir)
         check("workdir", _workdir)
         check("hc", lambda: _program("hc"))
-        check("agy", lambda: _program("agy"))
+        if not kanban:
+            binary = "codex" if agent == "codex" else "agy"
+            check(binary, lambda: _program(binary))
         label = "hc ls"
     else:
         label = f"bridge at {config.endpoint()}"
-    if not failed:
-        check(label, lambda: executor.check_ready(mode))
+    if not failed and kanban:
+        eligible = available_agents()
+        ready = False
+        for name in core.AGENTS:
+            if name not in eligible:
+                print(f"skip {name}: local Hermes profile")
+                continue
+            try:
+                executor.check_ready(mode, name)
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                print(f"skip {name}: {exc}")
+            else:
+                print(f"ok   {name}")
+                ready = True
+        if not ready:
+            print("FAIL no available Kanban agents", file=sys.stderr)
+            failed = True
+    elif not failed:
+        check(
+            label,
+            lambda: executor.check_ready(mode, agent if agent == "codex" else None),
+        )
     if failed:
         raise SystemExit(1)

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- Start interactive Codex CLI sessions with `epimelios start codex`.
+  Bridge owners must explicitly enable Codex.
+- One Kanban worker handles both `codex` and `antigravity` cards. It leaves
+  unavailable agents’ tasks in the queue without reassigning them.
+
 ### Changed
 
 - Use `epimelios bridge install` and `epimelios bridge uninstall` instead of

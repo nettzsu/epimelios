@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import config, core, server
-from .adapters import antigravity
 
 
 @dataclass(frozen=True)
@@ -31,9 +30,13 @@ def transport(mode):
     return _direct
 
 
-def check_ready(mode):
+def check_ready(mode, agent=None):
     """Check transport and hc before a caller claims work."""
-    _read(transport(mode), "ls")
+    request = transport(mode)
+    if agent is not None:
+        _read(request, "doctor", agent)
+    else:
+        _read(request, "ls")
 
 
 def execute(
@@ -42,9 +45,11 @@ def execute(
     directory: Path,
     agent_uid: int,
     mode: str = "bridge",
+    agent: str,
     progress: Callable[[str, str], None] | None = None,
 ) -> Result:
     """Run one review. The caller owns cleanup after accepting the report."""
+    adapter = core.AGENTS[agent]
     if mode == "direct" and os.getuid() != agent_uid:
         raise PermissionError("Direct mode requires the configured owner UID")
     request = transport(mode)
@@ -61,8 +66,8 @@ def execute(
     name = None
     try:
         with (directory / "session").open("x", encoding="ascii") as stream:
-            name = request("start")
-            if not antigravity.NAME.fullmatch(name):
+            name = request("start", agent)
+            if not adapter.NAME.fullmatch(name):
                 raise ValueError("Invalid session name")
             stream.write(name)
             stream.flush()
@@ -73,7 +78,7 @@ def execute(
                 f"Cannot persist session; inspect {name} before retrying"
             ) from exc
         raise
-    turn = _collect(name, task, progress, request)
+    turn = _collect(name, task, progress, request, agent)
     report = read_report(directory, agent_uid)
     request("stop", name)
     if name in _read(request, "ls").splitlines():
@@ -99,7 +104,7 @@ def _read(request, op, *args):
     return request(op, *args)
 
 
-def _collect(name, task, progress, request):
+def _collect(name, task, progress, request, agent):
     submitted = False
     baseline = None
     deadline = time.monotonic() + 300
@@ -139,17 +144,22 @@ def _collect(name, task, progress, request):
             blocked_since = None
             if state == "error":
                 raise RuntimeError("Agent error")
-            if status.get("app") == "antigravity" and state in ("idle", "done"):
+            if status.get("app") == agent and state in ("idle", "done"):
                 turn = info.get("turn")
                 if type(turn) is not int or turn < 0:
                     raise RuntimeError("Invalid agent turn")
                 if not submitted and state == "idle":
                     baseline = turn
                     submitted = True
+                    policy = (
+                        "Use only read-only file commands for inspection and apply_patch for the report. Do not run project code, access the network, edit the project or use subagents."
+                        if agent == "codex"
+                        else "Do not execute commands, edit the project or use subagents."
+                    )
                     request(
                         "send",
                         name,
-                        f"Read {task} for a read-only review. Do not execute commands, edit the project or use subagents. Write only the finished Markdown report to {task.parent}/result.md.",
+                        f"Read {task} for a read-only review. {policy} Write only the finished Markdown report to {task.parent}/result.md.",
                     )
                 elif submitted:
                     if turn < baseline or turn > baseline + 1:
