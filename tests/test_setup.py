@@ -28,7 +28,9 @@ def host(tmp_path, monkeypatch):
 
 def test_preview(host, monkeypatch, capsys):
     monkeypatch.setattr(
-        sys, "argv", ["epimelios", "setup", "--client", "hermes", "--dry-run"]
+        sys,
+        "argv",
+        ["epimelios", "bridge", "install", "--client", "hermes", "--dry-run"],
     )
     cli.main()
     setup._admin.assert_not_called()
@@ -151,10 +153,10 @@ def provision(host):
 def test_uninstall_cli(host, bridge, monkeypatch):
     provision(host)
     provision(host)
-    monkeypatch.setattr(sys, "argv", ["epimelios", "uninstall", "--dry-run"])
+    monkeypatch.setattr(sys, "argv", ["epimelios", "bridge", "uninstall", "--dry-run"])
     cli.main()
     setup._admin.assert_not_called()
-    monkeypatch.setattr(sys, "argv", ["epimelios", "uninstall"])
+    monkeypatch.setattr(sys, "argv", ["epimelios", "bridge", "uninstall"])
     cli.main()
     commands = [c.args for c in setup._admin.call_args_list]
     assert commands[0] == ("systemctl", "disable", "--now", "epimelios.service")
@@ -304,3 +306,42 @@ def test_interrupted_uninstall_resumes(host, bridge):
     setup._admin.side_effect = original
     setup.uninstall(dry_run=False)
     assert not bridge.gr_mem and not list(host.iterdir())
+
+
+@pytest.mark.parametrize(
+    "old, action, flags",
+    [
+        ("setup", "install", ["--client", "hermes"]),
+        ("uninstall", "uninstall", ["--legacy"]),
+    ],
+)
+def test_old_commands_warn_and_forward(old, action, flags, monkeypatch, capsys):
+    method = Mock()
+    monkeypatch.setattr(setup, action, method)
+    monkeypatch.setattr(sys, "argv", ["epimelios", old, *flags, "--dry-run"])
+    cli.main()
+    assert f"epimelios bridge {action}" in capsys.readouterr().err
+    method.assert_called_once()
+    assert method.call_args.kwargs["dry_run"]
+    if action == "uninstall":
+        assert method.call_args.kwargs["legacy"]
+    else:
+        assert method.call_args.args[0] == "hermes"
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        [],
+        ["install"],
+        ["install", "--legacy", "--client", "hermes"],
+        ["uninstall", "--client", "hermes"],
+        ["uninstall", "--dry"],
+    ],
+)
+def test_invalid_bridge_args(args, monkeypatch, host):
+    monkeypatch.setattr(sys, "argv", ["epimelios", "bridge", *args])
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert exc.value.code == 2
+    setup._admin.assert_not_called()

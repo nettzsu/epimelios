@@ -19,9 +19,13 @@ def parse_args():
     commands = parser.add_subparsers(
         dest="command", title="commands", metavar="<COMMAND>"
     )
-    install = commands.add_parser(
-        "setup",
-        help="configure a systemd bridge for a separate account",
+    bridge = commands.add_parser(
+        "bridge", help="install or remove the systemd bridge", allow_abbrev=False
+    )
+    actions = bridge.add_subparsers(dest="action", required=True)
+    install = actions.add_parser(
+        "install",
+        help="install the bridge for a separate Linux account",
         allow_abbrev=False,
     )
     install.add_argument(
@@ -39,7 +43,7 @@ def parse_args():
     install.add_argument(
         "--dry-run", action="store_true", help="preview without sudo or writes"
     )
-    remove = commands.add_parser(
+    remove = actions.add_parser(
         "uninstall", help="remove the systemd bridge, not the CLI", allow_abbrev=False
     )
     remove.add_argument(
@@ -89,7 +93,15 @@ def parse_args():
                 "text", metavar="<TEXT>", help="one line of plain text"
             )
 
-    args = parser.parse_args()
+    argv = sys.argv[1:]
+    if argv and argv[0] in ("setup", "uninstall"):
+        action = "install" if argv[0] == "setup" else "uninstall"
+        print(
+            f"epimelios {argv[0]} is deprecated; use epimelios bridge {action}",
+            file=sys.stderr,
+        )
+        argv = ["bridge", action, *argv[1:]]
+    args = parser.parse_args(argv)
     if args.version and args.command:
         parser.error("expected a single operation")
     if not args.version and not args.command:
@@ -107,17 +119,19 @@ def main():
         return
 
     try:
-        if args.command in ("setup", "uninstall"):
+        if args.command == "bridge":
             from . import setup
 
             try:
-                if args.command == "setup":
+                if args.action == "install":
                     setup.install(args.client, args.workdir, dry_run=args.dry_run)
                 else:
                     setup.uninstall(dry_run=args.dry_run, legacy=args.legacy)
             except subprocess.CalledProcessError as exc:
                 program = exc.cmd[2] if exc.cmd[0] == "/usr/bin/sudo" else exc.cmd[0]
-                sys.exit(f"{args.command} stopped at {program} (exit {exc.returncode})")
+                sys.exit(
+                    f"bridge {args.action} stopped at {program} (exit {exc.returncode})"
+                )
         elif args.command == "doctor" and not args.kanban:
             doctor.run()
         elif args.command in ("kanban", "doctor"):

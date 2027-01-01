@@ -52,7 +52,7 @@ def _host():
     if Path("/etc/NIXOS").exists():
         raise ValueError("Use services.epimelios in the NixOS module")
     if not Path("/run/systemd/system").is_dir():
-        raise ValueError("Bridge setup needs a systemd host")
+        raise ValueError("Bridge installation needs a systemd host")
     for path in (CONFIG, UNIT, _receipt()):
         for item in (path, *path.parents):
             try:
@@ -98,7 +98,7 @@ def _lock():
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise ValueError("Bridge setup or uninstall is already running") from None
+            raise ValueError("A bridge operation is already running") from None
         yield
     finally:
         os.close(fd)
@@ -322,9 +322,7 @@ def uninstall(*, dry_run, legacy=False):
         uid = _owner()
         record = _receipt()
         if not any(path.exists() for path in (record, CONFIG, UNIT)):
-            print(
-                "No setup-managed bridge found. Remove the CLI with your package manager."
-            )
+            print("No managed bridge found. Remove the CLI with your package manager.")
             return
         commands = []
         _check_service()
@@ -350,7 +348,7 @@ def uninstall(*, dry_run, legacy=False):
             print("Keeping group, memberships and lingering. Review them manually.")
         else:
             raise ValueError(
-                "No install.json. For setup from 0.4.0, preview uninstall --legacy --dry-run"
+                "No install.json. For 0.4.0, run epimelios bridge uninstall --legacy --dry-run"
             )
         for path in (CONFIG, UNIT):
             if path.exists():

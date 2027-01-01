@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- Use `epimelios bridge install` and `epimelios bridge uninstall` instead of
+  `epimelios setup` and `epimelios uninstall`. The old commands still work
+  but print a deprecation warning.
+
 ## [0.4.1] - 2027-01-01
 
 ### Added
