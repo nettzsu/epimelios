@@ -51,6 +51,36 @@ session as the client. If the check fails, inspect `systemctl status epimelios`.
 
 Continue to [Connect Hermes](#connect-hermes).
 
+## Uninstall
+
+In direct mode, just run `uv tool uninstall epimelios`. On NixOS, remove the
+module configuration and rebuild instead.
+
+If you ran `setup`, pause any Kanban worker and finish your sessions first.
+Run these commands as the bridge owner, **before** removing the CLI:
+
+```sh
+epimelios uninstall --dry-run
+epimelios uninstall
+```
+
+The preview needs no sudo. Uninstall stops and disables the service, then
+removes its unit and configuration. New installations record changes in
+`/etc/epimelios/install.json` and refuse to delete edited files. Only
+membership and lingering enabled by setup are reversed. A group created by
+setup is kept if it still has members. Check the preview if other services
+now rely on lingering or the group.
+
+**Installed with 0.4.0?** Upgrade the owner's CLI first, then add `--legacy`
+to both commands. This checks the file templates, but cannot detect changes
+to paths or the client name. Review the displayed files before typing `yes`.
+Review group membership and lingering yourself: 0.4.0 did not record their
+previous state. Running setup again cannot recover it.
+
+Restart client processes to drop stale groups. Run `uv tool uninstall epimelios`
+under each account that installed the CLI. This leaves Herdr, agent credentials,
+project files and review reports alone.
+
 ## NixOS module
 
 Install `herdr-core` and `antigravity-cli` system-wide. Sign in to `agy` as

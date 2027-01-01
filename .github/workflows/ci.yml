@@ -97,7 +97,9 @@ jobs:
           with (
               patch.object(setup, "_admin", capture),
               patch.object(setup, "_host"),
-              patch.object(setup, "_group", return_value=None),
+              patch.object(setup, "_group", return_value=type("Group", (), {"gr_gid": 1234, "gr_mem": []})),
+              patch.object(setup.pwd, "getpwall", return_value=[]),
+              patch.object(setup, "_linger", return_value=False),
               patch.object(setup, "_binary", lambda name: "/opt/epimelios/bin/" + name),
           ):
               setup.install("nobody", Path.cwd(), dry_run=False)

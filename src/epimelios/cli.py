@@ -39,6 +39,17 @@ def parse_args():
     install.add_argument(
         "--dry-run", action="store_true", help="preview without sudo or writes"
     )
+    remove = commands.add_parser(
+        "uninstall", help="remove the systemd bridge, not the CLI", allow_abbrev=False
+    )
+    remove.add_argument(
+        "--dry-run", action="store_true", help="preview without sudo or writes"
+    )
+    remove.add_argument(
+        "--legacy",
+        action="store_true",
+        help="confirm removal of 0.4.0 files only; keep group access and lingering",
+    )
     commands.add_parser("serve", help="listen on the Unix socket (owner only)")
     diagnostics = commands.add_parser(
         "doctor", help="check setup without starting an agent", allow_abbrev=False
@@ -96,13 +107,17 @@ def main():
         return
 
     try:
-        if args.command == "setup":
+        if args.command in ("setup", "uninstall"):
             from . import setup
 
             try:
-                setup.install(args.client, args.workdir, dry_run=args.dry_run)
+                if args.command == "setup":
+                    setup.install(args.client, args.workdir, dry_run=args.dry_run)
+                else:
+                    setup.uninstall(dry_run=args.dry_run, legacy=args.legacy)
             except subprocess.CalledProcessError as exc:
-                sys.exit(f"Setup stopped at {exc.cmd[2]} (exit {exc.returncode})")
+                program = exc.cmd[2] if exc.cmd[0] == "/usr/bin/sudo" else exc.cmd[0]
+                sys.exit(f"{args.command} stopped at {program} (exit {exc.returncode})")
         elif args.command == "doctor" and not args.kanban:
             doctor.run()
         elif args.command in ("kanban", "doctor"):
