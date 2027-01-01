@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## [0.4.1] - 2027-01-01
+
+### Added
+
+- Remove a systemd bridge with `epimelios uninstall`. Preview changes with
+  `--dry-run`. New installs record the changes made by `setup` so removal
+  preserves existing group membership and lingering. For 0.4.0 installs,
+  see [legacy removal](docs/setup.md#uninstall).
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

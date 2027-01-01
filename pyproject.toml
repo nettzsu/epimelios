@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "epimelios"
-version = "0.4.0"
+version = "0.4.1"
 description = "Manage coding agent sessions from Hermes through herdr-core"
 readme = { content-type = "text/markdown", text = """
 Run Antigravity sessions from Hermes Agent, take over a live terminal and
