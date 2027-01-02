@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.1.0] - 2027-01-02
+
 ### Added
 
 - Configure bridge access with `services.epimelios.agents` and run the Kanban
@@ -9,11 +11,12 @@
 - The worker creates the `herdr` board on first run, finds standard Hermes
   installs and uses the project's `.epimelios-reviews` directory by default.
 
-### Removed
+### Breaking changes
 
-- Use `epimelios bridge install` and `epimelios bridge uninstall` instead of
-  the `setup` and `uninstall` aliases. Both commands refuse to modify existing
-  bridge files without `install.json`.
+- Removed the `setup` and `uninstall` aliases. Use `epimelios bridge install`
+  and `epimelios bridge uninstall` instead.
+- Removed `--legacy`. Both commands now refuse to modify existing bridge
+  files without `install.json`.
 
 ## [1.0.0] - 2027-01-02
 
