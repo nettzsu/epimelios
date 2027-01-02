@@ -4,10 +4,9 @@ Install [herdr-core](https://herdr.dev/core/) and sign in to at least one
 agent (`agy`, `codex` or `opencode`) as the project owner. Open the project
 in that agent once to handle trust prompts.
 
-Choose **one** setup: [same account](#one-account), [separate Linux accounts](#separate-accounts)
-or [NixOS](#nixos-module). Then [connect Hermes](#connect-hermes).
+## Installation
 
-## One account
+### Direct mode
 
 Run in the project as the same user as Hermes. No service or sudo required.
 
@@ -19,7 +18,7 @@ epimelios doctor
 Sessions use the current directory and your permissions. Taking control
 pauses automation, not other programs running under your account.
 
-## Separate accounts
+### Bridge mode
 
 On Linux with systemd, run `uv tool install epimelios` under both accounts.
 As the owner, run this from the project directory:
@@ -33,9 +32,9 @@ you want to allow, e.g. `--agents agy,codex`. They run as the owner.
 Use `--dry-run` to preview group, lingering and service changes without sudo.
 
 Restart Hermes for group membership. Run `epimelios doctor` as the client.
-For Kanban, [share the report directory](kanban.md#permissions) once.
+For Kanban, [share the report directory](../integrations/hermes/kanban/README.md#permissions) once.
 
-## NixOS module
+### NixOS module
 
 With the Hermes NixOS module enabled, install your agent system-wide. Add
 `inputs.epimelios.url = "github:nettzsu/epimelios";` to the flake and pass
@@ -62,7 +61,7 @@ Hermes user needs to traverse the path, not write to the project root.
 Rebuild and restart Hermes once. The worker starts automatically. For a
 bridge without Kanban, omit `kanban.enable`; only a `hermes` account is required.
 
-## Connect Hermes
+## Hermes integration
 
 **[Kanban reviews](../integrations/hermes/kanban/README.md)** need no skill.
 For **[interactive sessions](../README.md#interactive-sessions)**, install the skill:
@@ -85,7 +84,7 @@ Run `uv tool uninstall epimelios` for each installation. On NixOS remove the
 module configuration and rebuild instead.
 
 <details>
-<summary>Agent permissions and advanced configuration</summary>
+<summary><h2>Advanced configuration</h2></summary>
 
 - Antigravity uses `--sandbox` and requires glibc.
 - Codex uses `workspace-write` with approvals on request.
@@ -118,5 +117,5 @@ override the corresponding keys:
 Use absolute paths. In a split setup, keep the owner's executables and
 configuration outside directories writable by Hermes.
 
-See [Kanban troubleshooting](kanban.md) for custom Hermes installations.
+For custom Hermes installations, [set the Python interpreter](../integrations/hermes/kanban/README.md#hermes-not-found).
 </details>
