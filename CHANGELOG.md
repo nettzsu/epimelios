@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.0.0] - 2027-01-02
+
 ### Added
 
 - Use `epimelios browse` to find, take and release sessions without typing names.
