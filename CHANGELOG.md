@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.5.0] - 2027-01-02
+
 ### Added
 
 - Start interactive Codex CLI sessions with `epimelios start codex`.
