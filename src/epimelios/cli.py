@@ -121,6 +121,7 @@ def parse_args():
             help=f"agent to use: {agents} (default: antigravity)",
         )
     add_command(commands, "ls", help="list managed sessions")
+    add_command(commands, "browse", help="browse and take over sessions (owner only)")
     for name, help_text in (
         ("status", "show session status as JSON"),
         ("send", "send a prompt to an idle agent"),
@@ -211,10 +212,15 @@ def main():
                 raise SystemExit(130) from None
         elif args.command == "serve":
             server.listen()
-        elif args.command in ("take", "release"):
+        elif args.command in ("take", "release", "browse"):
             if not config.is_owner(direct=config.mode() == "direct"):
                 raise ValueError("owner only")
-            core.handoff(args.command, args.name)
+            if args.command == "browse":
+                from . import browse
+
+                browse.run()
+            else:
+                core.handoff(args.command, args.name)
         else:
             request = [args.command]
             if args.command == "start" and args.agent:
