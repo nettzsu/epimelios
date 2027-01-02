@@ -26,7 +26,7 @@ jobs:
         run: |
           nix develop --no-update-lock-file -c ruff check src tests integrations/hermes
           nix develop --no-update-lock-file -c ruff format --check src tests integrations/hermes
-          nix develop --no-update-lock-file -c nixfmt --check ./*.nix
+          nix develop --no-update-lock-file -c nixfmt --check ./*.nix tests/module.nix
 
       - name: Run tests
         run: nix develop --no-update-lock-file -c uv run --locked pytest -q

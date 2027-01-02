@@ -91,11 +91,6 @@ def parse_args():
     remove.add_argument(
         "--dry-run", action="store_true", help="preview without sudo or writes"
     )
-    remove.add_argument(
-        "--legacy",
-        action="store_true",
-        help="confirm removal of 0.4.0 files only; keep group access and lingering",
-    )
     add_command(commands, "serve", help="listen on the Unix socket (owner only)")
     diagnostics = add_command(
         commands,
@@ -149,15 +144,7 @@ def parse_args():
                 "text", metavar="<TEXT>", help="one line of plain text"
             )
 
-    argv = sys.argv[1:]
-    if argv and argv[0] in ("setup", "uninstall"):
-        action = "install" if argv[0] == "setup" else "uninstall"
-        print(
-            f"epimelios {argv[0]} is deprecated; use epimelios bridge {action}",
-            file=sys.stderr,
-        )
-        argv = ["bridge", action, *argv[1:]]
-    args = parser.parse_args(argv)
+    args = parser.parse_args()
     if args.command in ("start", "doctor") and args.agent:
         args.agent = agents[args.agent]
     if args.command == "doctor" and args.kanban and args.agent:
@@ -170,7 +157,7 @@ def parse_args():
     return args
 
 
-def main():
+def main(*, in_hermes=False):
     args = parse_args()
     if args.version:
         from importlib.metadata import version
@@ -191,7 +178,7 @@ def main():
                         agents=args.agents,
                     )
                 else:
-                    setup.uninstall(dry_run=args.dry_run, legacy=args.legacy)
+                    setup.uninstall(dry_run=args.dry_run)
             except subprocess.CalledProcessError as exc:
                 program = exc.cmd[2] if exc.cmd[0] == "/usr/bin/sudo" else exc.cmd[0]
                 sys.exit(
@@ -200,7 +187,7 @@ def main():
         elif args.command == "doctor" and not args.kanban:
             doctor.run(agent=args.agent)
         elif args.command in ("kanban", "doctor"):
-            python = os.environ.get("EPIMELIOS_HERMES_PYTHON")
+            python = None if in_hermes else config.hermes_python()
             if python:
                 if not os.path.isabs(python):
                     raise ValueError("EPIMELIOS_HERMES_PYTHON must be an absolute path")
@@ -210,7 +197,8 @@ def main():
                 from .kanban.runner import run_worker
             except ImportError as exc:
                 sys.exit(
-                    f"Cannot load Hermes Kanban ({exc}). Set EPIMELIOS_HERMES_PYTHON to the Python interpreter with Hermes installed."
+                    f"Cannot load Hermes Kanban ({exc}). Install Hermes or set python in "
+                    "~/.config/epimelios/kanban.toml."
                 )
             if args.command == "doctor":
                 doctor.run(kanban=True)

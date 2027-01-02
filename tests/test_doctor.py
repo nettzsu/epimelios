@@ -89,7 +89,7 @@ def test_direct_probes_only_ls(monkeypatch, tmp_path):
 def test_kanban_check_requires_hermes(monkeypatch):
     monkeypatch.delenv("EPIMELIOS_HERMES_PYTHON", raising=False)
     monkeypatch.setitem(sys.modules, "hermes_cli", None)
-    with pytest.raises(SystemExit, match="EPIMELIOS_HERMES_PYTHON"):
+    with pytest.raises(SystemExit, match="kanban.toml"):
         invoke(monkeypatch, "--kanban")
 
 

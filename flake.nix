@@ -18,6 +18,10 @@
         default = nixpkgs.legacyPackages.${system}.callPackage ./package.nix { };
       });
 
+      checks = forEachSystem (system: {
+        module = import ./tests/module.nix { inherit nixpkgs system; };
+      });
+
       devShells = forEachSystem (
         system:
         let

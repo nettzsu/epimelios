@@ -200,6 +200,25 @@ class Defaults(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_settings(create=True)
 
+    def test_bridge_uses_existing_exchange_in_project(self):
+        with (
+            TemporaryDirectory() as project,
+            patch.dict(
+                os.environ,
+                {"EPIMELIOS_MODE": "bridge", "EPIMELIOS_CWD": project, "HOME": project},
+                clear=True,
+            ),
+        ):
+            path = Path(project) / ".epimelios-reviews"
+            with self.assertRaises(ValueError):
+                plugin.exchange(create=True)
+            path.mkdir()
+            self.assertEqual(plugin.exchange(), path)
+            path.rmdir()
+            path.symlink_to(project)
+            with self.assertRaises(ValueError):
+                plugin.exchange()
+
     def test_bridge_never_defaults_to_worker(self):
         from epimelios.kanban.runner import check_settings
 

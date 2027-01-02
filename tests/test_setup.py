@@ -156,15 +156,17 @@ def test_conflict_blocks_every_write(host, name):
     setup._admin.assert_not_called()
 
 
-@pytest.mark.parametrize("missing", ["CONFIG", "UNIT"])
-def test_partial_untracked_install_refused_before_mutation(host, bridge, missing):
+@pytest.mark.parametrize("missing", [None, "CONFIG", "UNIT"])
+def test_untracked_install_refused_before_mutation(host, bridge, missing):
     provision(host)
     (host / "install.json").unlink()
-    getattr(setup, missing).unlink()
+    if missing:
+        getattr(setup, missing).unlink()
     with pytest.raises(ValueError):
         setup.install("hermes", host, dry_run=False, agents=("agy",))
     setup._admin.assert_not_called()
-    assert not getattr(setup, missing).exists()
+    if missing:
+        assert not getattr(setup, missing).exists()
     assert not (host / "install.json").exists()
 
 
@@ -274,39 +276,14 @@ def test_preserve_shared_group(host, bridge):
     assert not any(c.args[0] == "groupdel" for c in setup._admin.call_args_list)
 
 
-def test_reject_legacy_when_receipt_exists(host, bridge):
-    provision(host)
-    with pytest.raises(ValueError, match="legacy"):
-        setup.uninstall(dry_run=False, legacy=True)
-    setup._admin.assert_not_called()
-
-
-def test_legacy_edited_path_needs_confirmation(host, bridge, monkeypatch, capsys):
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_missing_receipt_blocks_removal(host, bridge, dry_run):
     provision(host)
     (host / "install.json").unlink()
-    setup.CONFIG.write_text(setup.CONFIG.read_text().replace(str(host), "/custom"))
-    monkeypatch.setattr("builtins.input", lambda _: "no")
-    setup.uninstall(dry_run=True, legacy=True)
-    assert "/custom" in capsys.readouterr().out
-    with pytest.raises(ValueError, match="cancelled"):
-        setup.uninstall(dry_run=False, legacy=True)
+    with pytest.raises(ValueError, match="Refusing to remove"):
+        setup.uninstall(dry_run=dry_run)
     setup._admin.assert_not_called()
-
-
-def test_legacy_requires_consent_and_no_account_changes(host, bridge, monkeypatch):
-    monkeypatch.setattr("builtins.input", lambda _: "yes")
-    provision(host)
-    (host / "install.json").unlink()
-    provision(host)
-    with pytest.raises(ValueError, match="legacy"):
-        setup.uninstall(dry_run=False)
-    setup._admin.assert_not_called()
-    setup.uninstall(dry_run=False, legacy=True)
-    assert not any(
-        c.args[0] in ("loginctl", "groupdel", "gpasswd")
-        for c in setup._admin.call_args_list
-    )
-    assert not list(host.iterdir())
+    assert setup.CONFIG.exists() and setup.UNIT.exists()
 
 
 @pytest.mark.parametrize("drift", ["uid", "gid", "client"])
@@ -320,15 +297,6 @@ def test_identity_drift_blocks_every_write(host, bridge, monkeypatch, drift):
         monkeypatch.setattr(setup, "_account", lambda name: 2346)
     with pytest.raises(ValueError):
         setup.uninstall(dry_run=False)
-    setup._admin.assert_not_called()
-
-
-def test_legacy_rejects_modified_unit(host, bridge):
-    provision(host)
-    (host / "install.json").unlink()
-    setup.UNIT.write_text(setup.UNIT.read_text() + "# customized\n")
-    with pytest.raises(ValueError):
-        setup.uninstall(dry_run=False, legacy=True)
     setup._admin.assert_not_called()
 
 
@@ -383,27 +351,6 @@ def test_interrupted_uninstall_resumes(host, bridge):
 
 
 @pytest.mark.parametrize(
-    "old, action, flags",
-    [
-        ("setup", "install", ["--client", "hermes", "--agents", "agy"]),
-        ("uninstall", "uninstall", ["--legacy"]),
-    ],
-)
-def test_old_commands_warn_and_forward(old, action, flags, monkeypatch, capsys):
-    method = Mock()
-    monkeypatch.setattr(setup, action, method)
-    monkeypatch.setattr(sys, "argv", ["epimelios", old, *flags, "--dry-run"])
-    cli.main()
-    assert f"epimelios bridge {action}" in capsys.readouterr().err
-    method.assert_called_once()
-    assert method.call_args.kwargs["dry_run"]
-    if action == "uninstall":
-        assert method.call_args.kwargs["legacy"]
-    else:
-        assert method.call_args.args[0] == "hermes"
-
-
-@pytest.mark.parametrize(
     "args",
     [
         [],
@@ -411,7 +358,6 @@ def test_old_commands_warn_and_forward(old, action, flags, monkeypatch, capsys):
         ["install", "--client", "hermes"],
         ["install", "--client", "hermes", "--agy"],
         ["install", "--client", "hermes", "--antigravity"],
-        ["install", "--legacy", "--client", "hermes"],
         ["uninstall", "--client", "hermes"],
         ["uninstall", "--dry"],
     ],

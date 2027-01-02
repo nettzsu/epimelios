@@ -15,4 +15,4 @@ if __name__ == "__main__":
     from epimelios.cli import main
 
     os.environ.pop("EPIMELIOS_HERMES_PYTHON", None)
-    main()
+    main(in_hermes=True)

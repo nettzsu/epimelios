@@ -61,7 +61,6 @@ If you already know the name, [take and release](docs/cli.md) work directly.
 
 ### Kanban
 
-The [Hermes Kanban worker](integrations/hermes/kanban/README.md) picks up
-`ready` tasks on the `herdr` board, attaches `result.md` and moves the task
-to `review`. Keep `epimelios kanban --watch` running. Each task’s assignee
-(`antigravity`, `codex` or `opencode`) selects the agent.
+Ask Hermes to put a review on the `herdr` board and assign it to `antigravity`,
+`codex` or `opencode`. The [worker](integrations/hermes/kanban/README.md)
+attaches `result.md` to the card and moves it to `review`.

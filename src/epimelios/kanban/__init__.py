@@ -45,7 +45,15 @@ def exchange(*, create=False):
         if path.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o077:
             raise ValueError(f"Expected a private exchange directory: {path}")
     else:
-        path = Path(value or "")
+        path = (
+            Path(value)
+            if value is not None
+            else Path(config.workdir()) / ".epimelios-reviews"
+        )
+        if value is None and (path.is_symlink() or not path.is_dir()):
+            raise ValueError(
+                f"Expected a shared directory at {path}. See the Kanban bridge setup guide."
+            )
     if (
         not path.is_absolute()
         or not path.is_dir()
@@ -65,7 +73,11 @@ class AttemptFailed(RuntimeError):
 
 def check_board():
     if not kb.board_exists(BOARD):
-        raise RuntimeError("Create the herdr board first")
+        raise RuntimeError("No herdr board. Start epimelios kanban --watch first.")
+    if kb.read_board_metadata(BOARD).get("archived"):
+        raise RuntimeError(
+            "Restore the archived herdr board before starting the worker."
+        )
 
 
 def available_agents():

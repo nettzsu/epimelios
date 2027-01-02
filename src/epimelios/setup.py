@@ -11,7 +11,6 @@ import shutil
 import stat
 import subprocess
 import sys
-import tomllib
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -140,11 +139,11 @@ def _install(client, workdir, *, dry_run, agents):
             "refusing to share the bridge with unrelated epimelios group members"
         )
     record = _receipt()
-    if new_config != new_unit and not record.exists():
-        raise ValueError(
-            "Incomplete bridge installation without install.json; inspect existing files"
-        )
-    if record.exists():
+    fresh = not record.exists()
+    if fresh:
+        if not (new_config and new_unit):
+            raise ValueError("Refusing to overwrite bridge files without install.json")
+    else:
         saved = _load(uid)
         if (
             saved["client"] != client
@@ -163,7 +162,6 @@ def _install(client, workdir, *, dry_run, agents):
     )
     if dry_run:
         return
-    fresh = new_config and new_unit and not record.exists()
     if fresh:
         linger = _linger(uid)
     if not group:
@@ -292,34 +290,7 @@ def _check_service():
         )
 
 
-def _legacy(uid):
-    if not (CONFIG.exists() and UNIT.exists()):
-        raise ValueError("Incomplete legacy bridge; inspect files manually")
-    text = CONFIG.read_text()
-    match = re.match(r"# epimelios client: ([a-zA-Z_][a-zA-Z0-9_-]*)\n", text)
-    exe = re.search(
-        r"^ExecStart=(/[a-zA-Z0-9_./+-]+/epimelios) serve$",
-        UNIT.read_text(),
-        re.MULTILINE,
-    )
-    cfg = tomllib.loads(text)
-    programs = cfg.get("programs")
-    if not (
-        match
-        and exe
-        and isinstance(programs, dict)
-        and set(programs) == {"hc", "agy"}
-        and all(
-            isinstance(v, str) and v.startswith("/")
-            for v in [cfg.get("workdir"), *programs.values()]
-        )
-    ):
-        raise ValueError("Unrecognized legacy installation")
-    _new(CONFIG, _config(uid, match[1], cfg["workdir"], programs))
-    _new(UNIT, _unit(uid, exe[1]))
-
-
-def uninstall(*, dry_run, legacy=False):
+def uninstall(*, dry_run):
     with _lock():
         _host()
         uid = _owner()
@@ -331,68 +302,45 @@ def uninstall(*, dry_run, legacy=False):
         _check_service()
         if UNIT.exists():
             commands.append(("systemctl", "disable", "--now", "epimelios.service"))
-        saved = None
-        if record.exists():
-            if legacy:
-                raise ValueError("Found install.json; omit --legacy and preview again")
-            saved = _load(uid)
-            for path, key in ((UNIT, "unit"), (CONFIG, "config")):
-                if (
-                    path.exists()
-                    and hashlib.sha256(path.read_bytes()).hexdigest() != saved[key]
-                ):
-                    raise ValueError(f"Refusing to remove modified {path}")
-        elif legacy:
-            _legacy(uid)
-            print(
-                "Legacy template only: edits to paths or client names cannot be detected."
-            )
-            print(f"{CONFIG}:\n{CONFIG.read_text()}{UNIT}:\n{UNIT.read_text()}")
-            print("Keeping group, memberships and lingering. Review them manually.")
-        else:
-            raise ValueError(
-                "No install.json. For 0.4.0, run epimelios bridge uninstall --legacy --dry-run"
-            )
+        if not record.exists():
+            raise ValueError("Refusing to remove bridge files without install.json")
+        saved = _load(uid)
+        for path, key in ((UNIT, "unit"), (CONFIG, "config")):
+            if (
+                path.exists()
+                and hashlib.sha256(path.read_bytes()).hexdigest() != saved[key]
+            ):
+                raise ValueError(f"Refusing to remove modified {path}")
         for path in (CONFIG, UNIT):
             if path.exists():
                 commands.append(("rm", "--", str(path)))
         commands.append(("systemctl", "daemon-reload"))
-        if saved:
-            group = _group()
-            client = saved["client"]
-            if group:
-                if group.gr_gid != saved["gid"]:
-                    raise ValueError("epimelios group changed; inspect install.json")
-                remaining = set(group.gr_mem)
-                if saved["member_added"] and client in remaining:
-                    commands.append(("gpasswd", "-d", client, "epimelios"))
-                    remaining.remove(client)
-                if saved["group_created"]:
-                    if remaining or any(
-                        p.pw_gid == group.gr_gid for p in pwd.getpwall()
-                    ):
-                        print("Keeping epimelios group: still in use")
-                    else:
-                        commands.append(("groupdel", "epimelios"))
-            if saved["linger_enabled"]:
-                commands.append(("loginctl", "disable-linger", str(uid)))
-            commands.append(("rm", "--", str(record)))
-            if saved["directory_created"] and not set(CONFIG.parent.iterdir()) - {
-                CONFIG,
-                record,
-            }:
-                commands.append(("rmdir", "--", str(CONFIG.parent)))
+        group = _group()
+        client = saved["client"]
+        if group:
+            if group.gr_gid != saved["gid"]:
+                raise ValueError("epimelios group changed; inspect install.json")
+            remaining = set(group.gr_mem)
+            if saved["member_added"] and client in remaining:
+                commands.append(("gpasswd", "-d", client, "epimelios"))
+                remaining.remove(client)
+            if saved["group_created"]:
+                if remaining or any(p.pw_gid == group.gr_gid for p in pwd.getpwall()):
+                    print("Keeping epimelios group: still in use")
+                else:
+                    commands.append(("groupdel", "epimelios"))
+        if saved["linger_enabled"]:
+            commands.append(("loginctl", "disable-linger", str(uid)))
+        commands.append(("rm", "--", str(record)))
+        if saved["directory_created"] and not set(CONFIG.parent.iterdir()) - {
+            CONFIG,
+            record,
+        }:
+            commands.append(("rmdir", "--", str(CONFIG.parent)))
         for command in commands:
             print(" ".join(command))
         if dry_run:
             return
-        if legacy:
-            try:
-                answer = input("Remove the displayed legacy bridge files? Type yes: ")
-            except EOFError:
-                answer = ""
-            if answer != "yes":
-                raise ValueError("Uninstall cancelled")
         for command in commands:
             _admin(*command)
         print(

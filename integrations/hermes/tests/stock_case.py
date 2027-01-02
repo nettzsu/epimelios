@@ -8,10 +8,18 @@ from hermes_cli import kanban_db_dispatch as disp
 from hermes_constants import get_hermes_home
 
 from epimelios import cli, executor, kanban
+from epimelios.kanban.runner import run_worker
 
 assert get_hermes_home() == Path(os.environ["TMPDIR"]) / ".hermes"
 kb.init_db()
-kb.create_board("herdr")
+
+current = kb.get_current_board()
+assert not kb.board_exists("herdr")
+run_worker(watch=False)
+assert kb.board_exists("herdr") and kb.get_current_board() == current
+kb.create_board("herdr", name="Custom name")
+run_worker(watch=False)
+assert kb.read_board_metadata("herdr")["name"] == "Custom name"
 with (
     db.connect_closing(board="herdr") as c,
     patch.object(executor, "_bridge", return_value=""),
@@ -199,3 +207,11 @@ with (
         assert (
             Path(os.environ["HERDR_KANBAN_DIR"]) / f"task-{damaged}" / "result.md"
         ).read_bytes() == b"Checked."
+
+kb.remove_board("herdr", archive=True)
+try:
+    run_worker(watch=False)
+except RuntimeError as exc:
+    assert "herdr" in str(exc)
+else:
+    raise AssertionError("worker reopened an archived board")

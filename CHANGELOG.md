@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added
+
+- Configure bridge access with `services.epimelios.agents` and run the Kanban
+  worker at boot with `services.epimelios.kanban.enable` on NixOS.
+- The worker creates the `herdr` board on first run, finds standard Hermes
+  installs and uses the project's `.epimelios-reviews` directory by default.
+
+### Removed
+
+- Use `epimelios bridge install` and `epimelios bridge uninstall` instead of
+  the `setup` and `uninstall` aliases. Both commands refuse to modify existing
+  bridge files without `install.json`.
+
 ## [1.0.0] - 2027-01-02
 
 ### Breaking changes
@@ -46,8 +59,7 @@
 
 - Remove a systemd bridge with `epimelios uninstall`. Preview changes with
   `--dry-run`. New installs record the changes made by `setup` so removal
-  preserves existing group membership and lingering. For 0.4.0 installs,
-  see [legacy removal](docs/setup.md#uninstall).
+  preserves existing group membership and lingering.
 
 ## [0.4.0] - 2026-12-29
 

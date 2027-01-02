@@ -9,6 +9,8 @@ from epimelios import config
 def runtime(monkeypatch, tmp_path):
     for key in ("CONFIG", "MODE", "KANBAN_MODE", "CODEX", "OPENCODE"):
         monkeypatch.delenv(f"EPIMELIOS_{key}", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("EPIMELIOS_HERMES_PYTHON", raising=False)
     monkeypatch.delenv("HERDR_AGENT_UID", raising=False)
     monkeypatch.setattr(config, "BRIDGE_DIR", tmp_path / "run")
     monkeypatch.delenv("EPIMELIOS_SOCKET", raising=False)

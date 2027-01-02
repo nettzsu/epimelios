@@ -16,7 +16,7 @@ def test_fresh_install(monkeypatch):
 
 
 @pytest.mark.parametrize("hint", ["file", "directory", "uid", "socket", "broken_link"])
-def test_legacy_bridge_without_listener(monkeypatch, hint):
+def test_bridge_without_listener(monkeypatch, hint):
     if hint != "uid":
         monkeypatch.delenv("EPIMELIOS_UID")
     if hint == "file":
@@ -38,7 +38,7 @@ def test_missing_runtime_does_not_change_selected_mode(monkeypatch):
     assert config.mode(kanban=True) == "bridge"
 
 
-def test_legacy_worker_uid(monkeypatch):
+def test_worker_uid_selects_bridge(monkeypatch):
     monkeypatch.delenv("EPIMELIOS_UID")
     monkeypatch.setenv("HERDR_AGENT_UID", "1234")
     assert config.mode(kanban=True) == "bridge"

@@ -37,6 +37,23 @@
 - Bridge mode serves managed sessions as the owner over the Unix socket to the configured client and never falls back to direct mode on error.
 - Exit codes: `0` success, `1` operational/check error, `2` invalid CLI arguments (`130` when `kanban` is interrupted).
 
+## Python reviews without Hermes
+
+Run from the project directory with Python 3.11+. The caller owns cleanup
+of the result directory. Use a new directory for each attempt.
+
+```python
+import os
+from pathlib import Path
+from epimelios.executor import execute
+
+result = execute(
+    "Review the README.", agent="codex", mode="direct",
+    directory=Path.cwd() / "review-1", agent_uid=os.getuid(),
+)
+print(result.report.decode())
+```
+
 ## Stability
 
 Use the top-level `status` keys for automation. The socket protocol, display

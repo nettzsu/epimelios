@@ -64,8 +64,30 @@ def test_kanban_without_hermes(monkeypatch):
     monkeypatch.delenv("EPIMELIOS_HERMES_PYTHON", raising=False)
     monkeypatch.setitem(sys.modules, "hermes_cli", None)
     monkeypatch.setattr(sys, "argv", ["epimelios", "kanban"])
-    with pytest.raises(SystemExit, match="EPIMELIOS_HERMES_PYTHON"):
+    with pytest.raises(SystemExit, match="kanban.toml"):
         cli.main()
+
+
+@pytest.mark.parametrize(
+    "location",
+    [".hermes/hermes-agent/venv", ".local/share/uv/tools/hermes-agent", "custom"],
+)
+def test_kanban_finds_hermes_without_exports(tmp_path, monkeypatch, location):
+    python = tmp_path / location / "bin/python"
+    python.parent.mkdir(parents=True)
+    python.symlink_to(sys.executable)
+    if location == "custom":
+        path = tmp_path / ".config/epimelios/kanban.toml"
+        path.parent.mkdir(parents=True)
+        path.write_text(f'python = "{python}"\n')
+    monkeypatch.setitem(sys.modules, "hermes_cli", None)
+    monkeypatch.setattr(sys, "argv", ["epimelios", "doctor", "--kanban"])
+    launch = Mock(side_effect=SystemExit(0))
+    monkeypatch.setattr("os.execv", launch)
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert exc.value.code == 0
+    assert launch.call_args.args[0] == str(python)
 
 
 def test_kanban_uses_explicit_interpreter(monkeypatch):

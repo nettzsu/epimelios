@@ -3,6 +3,7 @@ import shutil
 import stat
 import tomllib
 from functools import cache
+from importlib.util import find_spec
 from pathlib import Path
 
 DEFAULT_CONFIG = Path("/etc/epimelios/config.toml")
@@ -48,6 +49,36 @@ def _setting(env, key, default=None):
     path = Path(os.environ.get("EPIMELIOS_CONFIG", DEFAULT_CONFIG))
     data = _load(path, optional="EPIMELIOS_CONFIG" not in os.environ)
     return data.get(key, default)
+
+
+def hermes_python():
+    explicit = os.environ.get("EPIMELIOS_HERMES_PYTHON")
+    if explicit:
+        return explicit
+    home = Path.home()
+    path = home / ".config/epimelios/kanban.toml"
+    try:
+        with path.open("rb") as file:
+            data = tomllib.load(file)
+    except FileNotFoundError:
+        pass
+    else:
+        python = data.get("python")
+        if (
+            set(data) != {"python"}
+            or not isinstance(python, str)
+            or not os.path.isabs(python)
+        ):
+            raise ValueError(f"{path}: expected an absolute path for python")
+        return python
+    if find_spec("hermes_cli") is not None:
+        return None
+    # Keep the venv path intact: resolving bin/python would lose its packages.
+    for folder in (".hermes/hermes-agent/venv", ".local/share/uv/tools/hermes-agent"):
+        python = home / folder / "bin/python"
+        if python.is_file() and os.access(python, os.X_OK):
+            return str(python)
+    return None
 
 
 def _bridge_configured(kanban):
