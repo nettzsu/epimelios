@@ -3,14 +3,13 @@ name: epimelios
 description: Use when delegating to Antigravity, Codex or OpenCode via epimelios.
 ---
 
-Use `epimelios` in the configured environment. Run `epimelios doctor`
-(`epimelios doctor codex` for Codex, `epimelios doctor opencode` for OpenCode)
-to check connectivity. If the bridge is unavailable, report the error. Never
+Run `epimelios doctor` to check connectivity or `epimelios doctor <AGENT>`
+to check a specific agent too. If the bridge is unavailable, report the error. Never
 switch modes or call `hc` to bypass a failed request.
 
 ## Delegate a task
 
-1. Run `epimelios start` for Antigravity, `epimelios start codex` for Codex,
+1. Run `epimelios start agy` for Antigravity, `epimelios start codex` for Codex,
    or `epimelios start opencode` for OpenCode.
    Keep the returned name. Only reuse a session the user identifies.
 2. Run `epimelios status <NAME>`. Record `turn`. Send only when `manual` is
@@ -29,9 +28,10 @@ switch modes or call `hc` to bypass a failed request.
 
 ## Hand control back
 
-The owner can run `epimelios take <NAME>` from their own shell. While `manual`
-is true, leave the session alone. Detaching does not return control; wait
-for the owner to run `epimelios release <NAME>` and recheck status.
+The owner can use `epimelios browse` or `epimelios take <NAME>`. While
+`manual` is true, leave the session alone. Detaching does not return control.
+Wait for the owner to release the session in the browser or with
+`epimelios release <NAME>`, then recheck status.
 
 Stop only sessions you started for this task, unless the user asks to keep
 one open or has taken control. Run `epimelios stop <NAME>` and confirm the

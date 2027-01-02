@@ -100,9 +100,24 @@ def test_optional_agent_session(hc, session, monkeypatch, app, flags, via_env):
         hc.assert_called_with("get", "--json", name)
 
 
+@pytest.mark.parametrize("direct", [True, False])
+def test_start_requires_agent(hc, direct):
+    with pytest.raises(ValueError):
+        core.manage(["start"], direct=direct)
+    hc.assert_not_called()
+
+
+def test_bridge_does_not_grant_antigravity_from_path(hc, monkeypatch):
+    monkeypatch.delenv("EPIMELIOS_AGY")
+    monkeypatch.setattr("shutil.which", lambda _: "/bin/agy")
+    with pytest.raises(ValueError, match="not enabled"):
+        core.manage(["start", "antigravity"])
+    hc.assert_not_called()
+
+
 def test_session_lifecycle(hc, session, monkeypatch):
     monkeypatch.setattr(core.antigravity, "new_name", lambda: NAME)
-    assert core.manage(["start"]) == NAME
+    assert core.manage(["start", "antigravity"]) == NAME
     hc.assert_called_once_with(
         "run",
         "--bg",

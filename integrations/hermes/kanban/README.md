@@ -1,8 +1,8 @@
 # Hermes Kanban worker
 
-Assign a task on the `herdr` board to `antigravity`, `codex` or `opencode`. Once the
-task is `ready`, the worker opens a session and sends the title and
-body. It attaches the report as `result.md` and moves the task to `review`.
+Assign a task on the `herdr` board to `antigravity`, `codex` or `opencode`.
+Use `antigravity` on the board even though the CLI calls it `agy`. Once the
+task is `ready`, the worker opens a session and sends the title and body. It attaches the report as `result.md` and moves the task to `review`.
 The worker doesn't choose a reviewer. On first submission, the task stays
 assigned to the original agent. If you request changes, the next prompt includes
 your feedback. Hermes reuses the reviewer recorded when changes were requested.
@@ -91,7 +91,8 @@ export HERDR_KANBAN_DIR=/home/alex/projects/.epimelios-reviews
 
 ## Submit a task
 
-Create the board once. Run the check before submitting work. It checks the
+Create the board once. Choose one of the three example tasks below.
+Run the check before submitting work. It checks the
 backend, board and worker settings without claiming tasks. It can't verify
 that the other account can write a report.
 
@@ -104,9 +105,8 @@ hermes kanban --board herdr create "Review the docs" --assignee opencode --works
 epimelios kanban --watch
 ```
 
-One worker handles all configured agents in board priority order. On a bridge, OpenCode
-must be enabled explicitly via `programs.opencode`, `EPIMELIOS_OPENCODE` or
-`epimelios bridge install --opencode`. If an executable is
+One worker handles all configured agents in board priority order. On a bridge, each agent
+must be [enabled explicitly](../../../docs/setup.md#separate-accounts). If an executable is
 missing or the bridge disallows an agent, its cards stay `ready` while the
 worker checks the next card. It never substitutes another agent. The doctor
 reports each agent separately and succeeds if at least one is available.
@@ -117,9 +117,11 @@ Open the task in `review` to read `result.md`.
 
 ## Takeover and recovery
 
-Use `epimelios take <NAME>` with the name in `task-<card-id>/session`.
+As the owner, use `epimelios browse` or run `epimelios take <NAME>` with
+the name in `task-<card-id>/session`.
 While you have control, the task stays `running` and the worker renews the
-claim. Detaching alone won't resume the worker. Run `epimelios release <NAME>`.
+claim. Detaching alone won't resume the worker. Release the session in
+`browse` or run `epimelios release <NAME>`.
 The worker waits for the original turn and stops for inspection if the turn
 counter jumps. Other Hermes workers can keep processing tasks.
 

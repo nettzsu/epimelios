@@ -115,7 +115,7 @@ def runtime_dir():
 
 
 def program_enabled(name):
-    return name == "agy" or _setting(f"EPIMELIOS_{name.upper()}", name) is not None
+    return _setting(f"EPIMELIOS_{name.upper()}", name) is not None
 
 
 def executable(name):

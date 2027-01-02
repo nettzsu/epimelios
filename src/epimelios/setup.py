@@ -104,12 +104,12 @@ def _lock():
         os.close(fd)
 
 
-def install(client, workdir, *, dry_run, codex=False, opencode=False):
+def install(client, workdir, *, dry_run, agents):
     with _lock():
-        _install(client, workdir, dry_run=dry_run, codex=codex, opencode=opencode)
+        _install(client, workdir, dry_run=dry_run, agents=agents)
 
 
-def _install(client, workdir, *, dry_run, codex=False, opencode=False):
+def _install(client, workdir, *, dry_run, agents):
     uid = _owner()
     if not re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_-]*", client) or _account(client) in (
         0,
@@ -125,13 +125,7 @@ def _install(client, workdir, *, dry_run, codex=False, opencode=False):
             "Run the installed epimelios command from a simple absolute path"
         )
     unit = _unit(uid, executable)
-    programs = ["hc"]
-    if not (codex or opencode) or shutil.which("agy"):
-        programs.append("agy")
-    if codex:
-        programs.append("codex")
-    if opencode:
-        programs.append("opencode")
+    programs = ["hc", *agents]
     body = _config(uid, client, project, {name: _binary(name) for name in programs})
     if not dry_run:
         _host()

@@ -53,13 +53,24 @@ def parse_args():
         metavar="<USER>",
         help="Linux user allowed to connect to the bridge",
     )
+    agents = {adapter.BINARY: adapter.APP for adapter in core.AGENTS.values()}
+
+    def agent_list(value):
+        names = [name.strip() for name in value.split(",")]
+        if any(name not in agents for name in names):
+            raise argparse.ArgumentTypeError(
+                f"expected comma-separated names from: {', '.join(agents)}"
+            )
+        if len(set(names)) != len(names):
+            raise argparse.ArgumentTypeError("duplicate agent name")
+        return tuple(sorted(names))
+
     install.add_argument(
-        "--codex", action="store_true", help="allow the client to start Codex sessions"
-    )
-    install.add_argument(
-        "--opencode",
-        action="store_true",
-        help="allow the client to start OpenCode sessions in trusted projects (normal permissions, no OS sandbox)",
+        "--agents",
+        required=True,
+        type=agent_list,
+        metavar="<AGENTS>",
+        help=f"comma-separated agents to allow: {', '.join(agents)}. OpenCode runs without an OS sandbox",
     )
     install.add_argument(
         "--workdir",
@@ -111,14 +122,13 @@ def parse_args():
         help="process cards serially and poll every five seconds when idle",
     )
     start = add_command(commands, "start", help="start an agent session")
-    agents = ", ".join(core.AGENTS)
     for command in (start, diagnostics):
         command.add_argument(
             "agent",
-            nargs="?",
-            choices=tuple(core.AGENTS),
+            nargs="?" if command is diagnostics else None,
+            choices=tuple(agents),
             metavar="<AGENT>",
-            help=f"agent to use: {agents} (default: antigravity)",
+            help=f"agent to use: {', '.join(agents)}",
         )
     add_command(commands, "ls", help="list managed sessions")
     add_command(commands, "browse", help="browse and take over sessions (owner only)")
@@ -148,6 +158,8 @@ def parse_args():
         )
         argv = ["bridge", action, *argv[1:]]
     args = parser.parse_args(argv)
+    if args.command in ("start", "doctor") and args.agent:
+        args.agent = agents[args.agent]
     if args.command == "doctor" and args.kanban and args.agent:
         parser.error("--kanban checks all agents; omit the agent name")
     if args.version and args.command:
@@ -176,8 +188,7 @@ def main():
                         args.client,
                         args.workdir,
                         dry_run=args.dry_run,
-                        codex=args.codex,
-                        opencode=args.opencode,
+                        agents=args.agents,
                     )
                 else:
                     setup.uninstall(dry_run=args.dry_run, legacy=args.legacy)
@@ -187,7 +198,7 @@ def main():
                     f"bridge {args.action} stopped at {program} (exit {exc.returncode})"
                 )
         elif args.command == "doctor" and not args.kanban:
-            doctor.run(agent=args.agent or "antigravity")
+            doctor.run(agent=args.agent)
         elif args.command in ("kanban", "doctor"):
             python = os.environ.get("EPIMELIOS_HERMES_PYTHON")
             if python:
@@ -223,7 +234,7 @@ def main():
                 core.handoff(args.command, args.name)
         else:
             request = [args.command]
-            if args.command == "start" and args.agent:
+            if args.command == "start":
                 request.append(args.agent)
             if hasattr(args, "name"):
                 request.append(args.name)

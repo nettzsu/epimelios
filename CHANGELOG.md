@@ -4,6 +4,14 @@
 
 ## [1.0.0] - 2027-01-02
 
+### Breaking changes
+
+- `start` requires `agy`, `codex` or `opencode`. `doctor` checks connectivity
+  unless you name an agent. Kanban still uses `antigravity`, not `agy`.
+- `bridge install` requires `--agents` instead of individual flags. For example,
+  `--agents agy,codex` enables only Antigravity and Codex. On NixOS, set
+  `programs.agy` explicitly in the bridge configuration to keep Antigravity enabled.
+
 ### Added
 
 - Use `epimelios browse` to find, take and release sessions without typing names.

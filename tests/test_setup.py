@@ -26,49 +26,26 @@ def host(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_codex_setup_is_opt_in(host, monkeypatch, capsys):
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "epimelios",
-            "bridge",
-            "install",
-            "--client",
-            "hermes",
-            "--codex",
-            "--dry-run",
-        ],
-    )
+@pytest.mark.parametrize(
+    "agents", ["agy", "codex", "opencode", "opencode,agy", "agy,codex,opencode"]
+)
+def test_only_requested_agents_are_enabled(host, bridge, monkeypatch, agents):
+    argv = ["epimelios", "bridge", "install", "--client", "hermes", "--agents", agents]
+    monkeypatch.setattr(sys, "argv", argv)
     cli.main()
-    assert 'codex = "/usr/local/bin/codex"' in capsys.readouterr().out
-    setup._admin.assert_not_called()
+    programs = tomllib.loads(setup.CONFIG.read_text())["programs"]
+    assert list(programs) == ["hc", *sorted(agents.split(","))]
 
 
-def test_opencode_setup_is_opt_in(host, monkeypatch, capsys):
-    monkeypatch.setattr(setup.shutil, "which", lambda name: f"/usr/local/bin/{name}")
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["epimelios", "bridge", "install", "--client", "hermes", "--dry-run"],
-    )
-    cli.main()
-    assert "opencode =" not in capsys.readouterr().out
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "epimelios",
-            "bridge",
-            "install",
-            "--client",
-            "hermes",
-            "--opencode",
-            "--dry-run",
-        ],
-    )
-    cli.main()
-    assert 'opencode = "/usr/local/bin/opencode"' in capsys.readouterr().out
+@pytest.mark.parametrize(
+    "agents", ["", ",", "agy,", "codex,,agy", "agy,agy", "unknown", "antigravity", "hc"]
+)
+def test_invalid_agent_list(host, monkeypatch, agents):
+    argv = ["epimelios", "bridge", "install", "--client", "hermes", "--agents", agents]
+    monkeypatch.setattr(sys, "argv", argv)
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert exc.value.code == 2
     setup._admin.assert_not_called()
 
 
@@ -85,7 +62,7 @@ def test_opencode_alone_does_not_require_agy_or_codex(host, bridge, monkeypatch)
         return f"/usr/local/bin/{name}"
 
     monkeypatch.setattr(setup, "_binary", binary)
-    setup.install("hermes", host, dry_run=False, opencode=True)
+    setup.install("hermes", host, dry_run=False, agents=("opencode",))
     cfg = tomllib.loads(setup.CONFIG.read_text())
     assert cfg["programs"] == {
         "hc": "/usr/local/bin/hc",
@@ -97,7 +74,7 @@ def test_opencode_opt_in_respects_existing_config(host, bridge):
     provision(host)
     before = setup.CONFIG.read_text()
     with pytest.raises(ValueError, match="refusing"):
-        setup.install("hermes", host, dry_run=False, opencode=True)
+        setup.install("hermes", host, dry_run=False, agents=("opencode",))
     setup._admin.assert_not_called()
     assert setup.CONFIG.read_text() == before
 
@@ -106,7 +83,16 @@ def test_preview(host, monkeypatch, capsys):
     monkeypatch.setattr(
         sys,
         "argv",
-        ["epimelios", "bridge", "install", "--client", "hermes", "--dry-run"],
+        [
+            "epimelios",
+            "bridge",
+            "install",
+            "--client",
+            "hermes",
+            "--agents",
+            "agy",
+            "--dry-run",
+        ],
     )
     cli.main()
     setup._admin.assert_not_called()
@@ -121,11 +107,11 @@ def test_competing_client_cannot_enter_during_setup(host, monkeypatch):
     def compete(*args, **kwargs):
         setup._admin.side_effect = None
         with pytest.raises(ValueError, match="already running"):
-            setup.install("second", host, dry_run=False)
+            setup.install("second", host, dry_run=False, agents=("agy",))
         assert setup._admin.call_count == 1
 
     setup._admin.side_effect = compete
-    setup.install("hermes", host, dry_run=False)
+    setup.install("hermes", host, dry_run=False, agents=("agy",))
     assert setup._admin.call_count > 1
 
 
@@ -143,7 +129,7 @@ def test_apply_twice(host, monkeypatch):
                 f.write(data)
 
     setup._admin.side_effect = apply
-    setup.install("hermes", host, dry_run=False)
+    setup.install("hermes", host, dry_run=False, agents=("agy",))
     cfg = tomllib.loads(setup.CONFIG.read_text())
     assert cfg["uid"] == 1234 and cfg["workdir"] == str(host)
     assert cfg["mode"] == "bridge"
@@ -155,7 +141,7 @@ def test_apply_twice(host, monkeypatch):
         setup, "_group", lambda: SimpleNamespace(gr_mem=["hermes"], gr_gid=998)
     )
     setup._admin.reset_mock()
-    setup.install("hermes", host, dry_run=False)
+    setup.install("hermes", host, dry_run=False, agents=("agy",))
     assert all(not c.kwargs.get("data") for c in setup._admin.call_args_list)
     assert all(
         c.args[0] not in ("groupadd", "usermod") for c in setup._admin.call_args_list
@@ -166,7 +152,7 @@ def test_apply_twice(host, monkeypatch):
 def test_conflict_blocks_every_write(host, name):
     getattr(setup, name).write_text("custom")
     with pytest.raises(ValueError, match="refusing"):
-        setup.install("hermes", host, dry_run=False)
+        setup.install("hermes", host, dry_run=False, agents=("agy",))
     setup._admin.assert_not_called()
 
 
@@ -176,7 +162,7 @@ def test_partial_untracked_install_refused_before_mutation(host, bridge, missing
     (host / "install.json").unlink()
     getattr(setup, missing).unlink()
     with pytest.raises(ValueError):
-        setup.install("hermes", host, dry_run=False)
+        setup.install("hermes", host, dry_run=False, agents=("agy",))
     setup._admin.assert_not_called()
     assert not getattr(setup, missing).exists()
     assert not (host / "install.json").exists()
@@ -186,7 +172,7 @@ def test_partial_untracked_install_refused_before_mutation(host, bridge, missing
 def test_wrong_client(host, monkeypatch, uid):
     monkeypatch.setattr(setup, "_account", lambda name: uid)
     with pytest.raises(ValueError):
-        setup.install("hermes", host, dry_run=False)
+        setup.install("hermes", host, dry_run=False, agents=("agy",))
     setup._admin.assert_not_called()
 
 
@@ -195,14 +181,14 @@ def test_unrelated_group(host, monkeypatch):
         setup, "_group", lambda: SimpleNamespace(gr_mem=["other"], gr_gid=998)
     )
     with pytest.raises(ValueError):
-        setup.install("hermes", host, dry_run=False)
+        setup.install("hermes", host, dry_run=False, agents=("agy",))
     setup._admin.assert_not_called()
 
 
 def test_reject_unsafe_service_path(host, monkeypatch):
     monkeypatch.setattr(setup, "_binary", lambda name: "/bin/x\nUser=root")
     with pytest.raises(ValueError):
-        setup.install("hermes", host, dry_run=False)
+        setup.install("hermes", host, dry_run=False, agents=("agy",))
     setup._admin.assert_not_called()
 
 
@@ -234,7 +220,7 @@ def bridge(host, monkeypatch):
 
 
 def provision(host):
-    setup.install("hermes", host, dry_run=False)
+    setup.install("hermes", host, dry_run=False, agents=("agy",))
     setup._admin.reset_mock()
 
 
@@ -399,7 +385,7 @@ def test_interrupted_uninstall_resumes(host, bridge):
 @pytest.mark.parametrize(
     "old, action, flags",
     [
-        ("setup", "install", ["--client", "hermes"]),
+        ("setup", "install", ["--client", "hermes", "--agents", "agy"]),
         ("uninstall", "uninstall", ["--legacy"]),
     ],
 )
@@ -422,6 +408,9 @@ def test_old_commands_warn_and_forward(old, action, flags, monkeypatch, capsys):
     [
         [],
         ["install"],
+        ["install", "--client", "hermes"],
+        ["install", "--client", "hermes", "--agy"],
+        ["install", "--client", "hermes", "--antigravity"],
         ["install", "--legacy", "--client", "hermes"],
         ["uninstall", "--client", "hermes"],
         ["uninstall", "--dry"],

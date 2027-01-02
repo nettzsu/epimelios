@@ -10,8 +10,8 @@ The owner needs [herdr-core](https://herdr.dev/core/) (`hc`) and at least one
 agent. Sign in as the owner and open the project in that CLI first to handle
 any trust prompts.
 
-- Antigravity (`agy`, requires glibc) runs with `--sandbox`. It is the default
-  for interactive sessions. Kanban uses the card’s assignee.
+- Antigravity (`agy`, requires glibc) runs with `--sandbox`. Use
+  `epimelios doctor agy` and `epimelios start agy`.
 - Codex CLI (`codex`) runs with `--no-daemon --sandbox workspace-write
   --ask-for-approval on-request`. It can edit files in the workspace.
   Use `epimelios doctor codex` and `epimelios start codex` for this agent.
@@ -31,7 +31,7 @@ epimelios doctor
 ```
 
 A fresh install uses direct mode. New sessions use your UID and the directory
-where you run `epimelios start`. To stay in one project even when Hermes
+where you run `epimelios start <AGENT>`. To stay in one project even when Hermes
 changes directories, set `export EPIMELIOS_CWD="$PWD"` before starting it.
 Use the same private `XDG_RUNTIME_DIR` for Hermes and your shell.
 
@@ -47,14 +47,16 @@ needs `hc` and the agent CLI. From the project directory, run the second command
 
 ```sh
 uv tool install epimelios
-epimelios bridge install --client hermes
+epimelios bridge install --client hermes --agents agy,codex
 ```
 
-To allow Codex or OpenCode on a new bridge, add `--codex` or `--opencode`
-to `epimelios bridge install --client hermes`. This works without `agy`.
+`--agents` takes one or more comma-separated names: `agy`, `codex`, `opencode`.
+The example enables only Antigravity and Codex. Both must be installed.
+
 To change agents on an existing CLI-managed bridge, preview
-`epimelios bridge uninstall --dry-run`, uninstall and reinstall with the desired flags. Editing the recorded configuration by
-hand prevents automatic removal. Installing a binary alone does not grant access.
+`epimelios bridge uninstall --dry-run`, then [uninstall](#uninstall) and
+reinstall with the new list. Editing the recorded configuration by hand
+prevents automatic removal. Installing a binary alone does not grant access.
 
 Use `--dry-run` to preview the files and permissions without invoking sudo.
 The command uses the current directory unless you pass `--workdir <DIR>`.
@@ -124,11 +126,13 @@ services.epimelios = {
 };
 ```
 
-Keep only the lines for agents you want to enable on the bridge:
+Keep only the lines for agents you want to enable. The module no longer
+enables Antigravity automatically. Set `agy` explicitly when upgrading.
 
 ```nix
 environment.etc."epimelios/config.toml".text = ''
   [programs]
+  agy = "/run/current-system/sw/bin/agy"
   codex = "/run/current-system/sw/bin/codex"
   opencode = "/run/current-system/sw/bin/opencode"
 '';
@@ -158,11 +162,10 @@ worker instructions instead. The worker doesn't need the skill.
 ## Troubleshooting
 
 Run `epimelios doctor` in the same environment as Hermes. In direct mode
-it checks the owner, runtime directory, project and executables. In bridge
-mode the default probe lists sessions. `doctor codex` and `doctor opencode`
-also check the selected executable on the owner side. No probe starts an
-agent or verifies your sign-in. A failed bridge request
-never switches to direct mode.
+it checks the owner, runtime directory, project and `hc`. In bridge
+mode it lists sessions. `doctor <AGENT>` also checks the selected executable
+on the owner side. No probe starts an agent or verifies your sign-in.
+A failed bridge request never switches to direct mode.
 
 An existing config file, `EPIMELIOS_CONFIG`, `EPIMELIOS_UID`, `EPIMELIOS_SOCKET`
 (`HERDR_AGENT_UID` also counts for Kanban) or the
@@ -181,7 +184,7 @@ override the corresponding keys:
 | `workdir` | `EPIMELIOS_CWD` | Current directory in direct mode; required for bridge launches |
 | `socket` | `EPIMELIOS_SOCKET` | `/run/epimelios/bridge.sock` |
 | `programs.hc` | `EPIMELIOS_HC` | Search `PATH` |
-| `programs.agy` | `EPIMELIOS_AGY` | Search `PATH` |
+| `programs.agy` | `EPIMELIOS_AGY` | Search `PATH` in direct mode; disabled on the bridge |
 | `programs.codex` | `EPIMELIOS_CODEX` | Search `PATH` in direct mode; disabled on the bridge |
 | `programs.opencode` | `EPIMELIOS_OPENCODE` | Search `PATH` in direct mode; disabled on the bridge |
 

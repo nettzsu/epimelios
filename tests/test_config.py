@@ -93,7 +93,7 @@ def test_find_program_on_path(monkeypatch, tmp_path, name):
 def test_start_requires_workdir(monkeypatch):
     monkeypatch.delenv("EPIMELIOS_CWD", raising=False)
     with pytest.raises(ValueError, match="EPIMELIOS_CWD"):
-        core.manage(["start"])
+        core.manage(["start", "antigravity"])
 
 
 def test_toml_settings(tmp_path, monkeypatch):

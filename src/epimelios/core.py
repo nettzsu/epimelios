@@ -66,12 +66,8 @@ def lookup(name, *, direct=False):
 
 
 def manage(args, *, direct=False):
-    if (
-        args == ["start"]
-        or (len(args) == 2 and args[0] == "start")
-        or (len(args) == 2 and args[0] == "doctor")
-    ):
-        agent = AGENTS.get(args[1]) if len(args) == 2 else antigravity
+    if len(args) == 2 and args[0] in ("start", "doctor"):
+        agent = AGENTS.get(args[1])
         if agent is None:
             raise ValueError("unsupported agent")
         if not _enabled(agent, direct=direct):

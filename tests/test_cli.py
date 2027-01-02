@@ -20,6 +20,9 @@ def test_prompt_reaches_bridge_as_one_argument(monkeypatch):
     [
         ["send", "name"],
         ["ls", "extra"],
+        ["start"],
+        ["start", "antigravity"],
+        ["doctor", "antigravity"],
         ["start", "/bin/sh"],
         ["--serve"],
         ["kanban", "--wat"],
@@ -82,10 +85,9 @@ def test_kanban_uses_explicit_interpreter(monkeypatch):
 @pytest.mark.parametrize(
     "args",
     [
-        ["start"],
         ["start", "codex"],
         ["start", "opencode"],
-        ["start", "antigravity"],
+        ["start", "agy"],
         ["ls"],
         ["status", "name"],
         ["read", "name"],
@@ -103,13 +105,14 @@ def test_direct_commands_use_lock(monkeypatch, args):
         cli.main()
     manage.assert_not_called()
     cli.main()
-    manage.assert_called_once_with(args, direct=True)
+    expected = ["start", "antigravity"] if args == ["start", "agy"] else args
+    manage.assert_called_once_with(expected, direct=True)
 
 
 def test_direct_rejects_mismatched_owner(monkeypatch):
     monkeypatch.setenv("EPIMELIOS_MODE", "direct")
     monkeypatch.setenv("EPIMELIOS_UID", str(cli.os.getuid() + 1))
-    monkeypatch.setattr(sys, "argv", ["epimelios", "start"])
+    monkeypatch.setattr(sys, "argv", ["epimelios", "start", "agy"])
     monkeypatch.setattr(server, "request", lambda _: pytest.fail("unexpected bridge"))
     monkeypatch.setattr(cli.core, "manage", lambda _: pytest.fail("unexpected hc"))
     with pytest.raises(SystemExit, match="owner UID"):
@@ -131,7 +134,7 @@ def test_direct_only_needs_mode(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     call = Mock(return_value="")
     monkeypatch.setattr(cli.core, "call", call)
-    monkeypatch.setattr(sys, "argv", ["epimelios", "start"])
+    monkeypatch.setattr(sys, "argv", ["epimelios", "start", "agy"])
     cli.main()
     args = call.call_args.args
     assert args[args.index("--cwd") + 1] == str(tmp_path)
@@ -170,15 +173,16 @@ def test_subcommand_help_details(monkeypatch, capsys):
 
     start = _help(monkeypatch, capsys, "start")
     start_usage, start_body = start.split("\n\n", 1)
-    assert "[<AGENT>]" in " ".join(start_usage.split())
+    assert start_usage.endswith(" <AGENT>")
+    assert "default:" not in start_body
     assert "<AGENT>" in start_body
-    assert all(name in start_body for name in ("codex", "opencode", "antigravity"))
+    assert all(name in start_body for name in ("codex", "opencode", "agy"))
 
     doctor = _help(monkeypatch, capsys, "doctor")
     doctor_usage, doctor_body = doctor.split("\n\n", 1)
     assert "[--kanban | <AGENT>]" in " ".join(doctor_usage.split())
     assert "<AGENT>" in doctor_body
-    assert all(name in doctor_body for name in ("codex", "opencode", "antigravity"))
+    assert all(name in doctor_body for name in ("codex", "opencode", "agy"))
 
     kanban = _help(monkeypatch, capsys, "kanban")
     assert "EPIMELIOS_HERMES_PYTHON" not in kanban

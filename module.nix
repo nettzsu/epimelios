@@ -18,7 +18,6 @@ let
     export EPIMELIOS_UID=${toString uid}
     export EPIMELIOS_CWD=${lib.escapeShellArg workdir}
     export EPIMELIOS_HC=${pkgs.herdr-core}/bin/hc
-    export EPIMELIOS_AGY=/run/current-system/sw/bin/agy
     export EPIMELIOS_SOCKET=${socket}
     if [ "$UID" = "$EPIMELIOS_UID" ]; then
       export XDG_RUNTIME_DIR=${runtime}

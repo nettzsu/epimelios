@@ -102,7 +102,7 @@ jobs:
               patch.object(setup, "_linger", return_value=False),
               patch.object(setup, "_binary", lambda name: "/opt/epimelios/bin/" + name),
           ):
-              setup.install("nobody", Path.cwd(), dry_run=False)
+              setup.install("nobody", Path.cwd(), dry_run=False, agents=("agy",))
           PY
           install -Dm755 .venv/bin/epimelios "$root/opt/epimelios/bin/epimelios"
           systemd-analyze verify --root="$root" --recursive-errors=no epimelios.service

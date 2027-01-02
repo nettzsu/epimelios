@@ -27,7 +27,7 @@ def _workdir():
     return path
 
 
-def run(*, kanban=False, agent="antigravity"):
+def run(*, kanban=False, agent=None):
     mode = config.mode(kanban=kanban)
     print(f"mode: {mode}")
     failed = False
@@ -53,7 +53,7 @@ def run(*, kanban=False, agent="antigravity"):
         check("private runtime", config.runtime_dir)
         check("workdir", _workdir)
         check("hc", lambda: _program("hc"))
-        if not kanban:
+        if agent is not None:
             binary = core.AGENTS[agent].BINARY
             check(binary, lambda: _program(binary))
         label = "hc ls"
@@ -79,9 +79,7 @@ def run(*, kanban=False, agent="antigravity"):
     elif not failed:
         check(
             label,
-            lambda: executor.check_ready(
-                mode, agent if agent != "antigravity" else None
-            ),
+            lambda: executor.check_ready(mode, agent if mode == "bridge" else None),
         )
     if failed:
         raise SystemExit(1)

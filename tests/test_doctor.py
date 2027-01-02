@@ -24,7 +24,11 @@ def test_bridge_checks_only_list(monkeypatch, capsys):
 
 @pytest.mark.parametrize(
     ("agent", "env"),
-    [("codex", "EPIMELIOS_CODEX"), ("opencode", "EPIMELIOS_OPENCODE")],
+    [
+        ("agy", "EPIMELIOS_AGY"),
+        ("codex", "EPIMELIOS_CODEX"),
+        ("opencode", "EPIMELIOS_OPENCODE"),
+    ],
 )
 def test_bridge_agent_checks_owner_program(monkeypatch, capsys, agent, env):
     monkeypatch.delenv(env, raising=False)
@@ -56,7 +60,7 @@ def test_direct_reports_multiple_failures_without_start(monkeypatch, capsys):
         invoke(monkeypatch)
     assert exc.value.code == 1
     err = capsys.readouterr().err
-    assert "EPIMELIOS_CWD" in err and "hc" in err and "agy" in err
+    assert "EPIMELIOS_CWD" in err and "hc" in err and "agy" not in err
 
 
 @pytest.mark.parametrize(
@@ -74,8 +78,8 @@ def test_direct_agent_without_agy(monkeypatch, tmp_path, agent, key):
 def test_direct_probes_only_ls(monkeypatch, tmp_path):
     monkeypatch.setenv("EPIMELIOS_MODE", "direct")
     monkeypatch.setenv("EPIMELIOS_CWD", str(tmp_path))
-    for key in ("HC", "AGY"):
-        monkeypatch.setenv("EPIMELIOS_" + key, sys.executable)
+    monkeypatch.setenv("EPIMELIOS_HC", sys.executable)
+    monkeypatch.delenv("EPIMELIOS_AGY")
     call = Mock(return_value='{"terminals": []}')
     monkeypatch.setattr(core, "call", call)
     invoke(monkeypatch)

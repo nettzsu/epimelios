@@ -36,8 +36,8 @@ the bridge limits its access to sessions managed by epimelios.
 
 Follow the [setup guide](docs/setup.md). Use direct mode if Hermes runs
 under your account, or the bridge if it runs under a separate account.
-Check the connection with `epimelios doctor`, `epimelios doctor codex`
-or `epimelios doctor opencode`.
+Run `epimelios doctor` to check connectivity or `epimelios doctor agy`
+to check Antigravity too.
 
 ## Usage
 
@@ -48,9 +48,8 @@ Ask Hermes:
 > Start Antigravity with epimelios and ask it to review the README.
 > Don't change any files. Leave the session open and tell me its name.
 
-Ask for Codex or OpenCode instead to use `epimelios start codex` or
-`epimelios start opencode`. Without an agent name, `epimelios start`
-launches Antigravity.
+Choose the agent explicitly: `epimelios start agy`,
+`epimelios start codex` or `epimelios start opencode`.
 
 Run `epimelios browse` as the owner on the same host. Select a session
 with the arrows or `/` to search, then press Enter to take over.
@@ -64,5 +63,5 @@ If you already know the name, [take and release](docs/cli.md) work directly.
 
 The [Hermes Kanban worker](integrations/hermes/kanban/README.md) picks up
 `ready` tasks on the `herdr` board, attaches `result.md` and moves the task
-to `review`. Run `epimelios kanban --watch` once. Each task’s assignee
+to `review`. Keep `epimelios kanban --watch` running. Each task’s assignee
 (`antigravity`, `codex` or `opencode`) selects the agent.
