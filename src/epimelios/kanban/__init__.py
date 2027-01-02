@@ -204,7 +204,7 @@ def run(claim):
 
 
 def _review(claim, agent):
-    label = "Codex" if agent == "codex" else "Antigravity"
+    label = core.AGENTS[agent].LABEL
 
     def progress(session, state):
         if not claim.heartbeat(f"{session}: {state}"):

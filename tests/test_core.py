@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 from unittest.mock import MagicMock, Mock, call
 
@@ -37,44 +38,66 @@ def hc(monkeypatch, session):
     return mock
 
 
-def test_bridge_codex_requires_explicit_path(hc, monkeypatch, tmp_path):
-    monkeypatch.delenv("EPIMELIOS_CODEX", raising=False)
-    monkeypatch.setattr("shutil.which", lambda _: "/bin/codex")
+OPTIONAL_AGENTS = [
+    (
+        "codex",
+        [
+            "--no-daemon",
+            "--sandbox",
+            "workspace-write",
+            "--ask-for-approval",
+            "on-request",
+        ],
+    ),
+    ("opencode", ["--standalone"]),
+]
+
+
+@pytest.mark.parametrize(("app", "flags"), OPTIONAL_AGENTS)
+def test_bridge_agent_requires_explicit_path(hc, monkeypatch, tmp_path, app, flags):
+    monkeypatch.delenv(f"EPIMELIOS_{app.upper()}", raising=False)
+    monkeypatch.setattr("shutil.which", lambda _: f"/bin/{app}")
     with pytest.raises(ValueError, match="not enabled"):
-        core.manage(["start", "codex"])
+        core.manage(["start", app])
     hc.assert_not_called()
     path = tmp_path / "bridge.toml"
-    path.write_text('programs.codex = "/trusted/codex"')
+    path.write_text(f'programs.{app} = "/trusted/{app}"')
     monkeypatch.setenv("EPIMELIOS_CONFIG", str(path))
-    assert core.manage(["start", "codex"]).startswith("codex-")
-    assert "/trusted/codex" in hc.call_args.args
+    name = core.manage(["start", app])
+    assert re.fullmatch(rf"{app}-[0-9a-f]{{12}}", name)
+    args = hc.call_args.args
+    assert list(args[args.index("--") + 1 :]) == [f"/trusted/{app}", *flags]
 
 
-def test_codex_session(hc, session, monkeypatch):
-    monkeypatch.setenv("EPIMELIOS_CODEX", "/opt/bin/codex")
-    name = core.manage(["start", "codex"], direct=True)
-    assert name.startswith("codex-")
-    argv = [
-        "/opt/bin/codex",
-        "--no-daemon",
-        "--sandbox",
-        "workspace-write",
-        "--ask-for-approval",
-        "on-request",
-    ]
-    assert hc.call_args.args[-len(argv) :] == tuple(argv)
-    session.update(name=name, argv=argv, status={"app": "codex", "state": "idle"})
+@pytest.mark.parametrize(("app", "flags"), OPTIONAL_AGENTS)
+@pytest.mark.parametrize("via_env", [True, False])
+def test_optional_agent_session(hc, session, monkeypatch, app, flags, via_env):
+    binary = f"/opt/bin/{app}"
+    if via_env:
+        monkeypatch.setenv(f"EPIMELIOS_{app.upper()}", binary)
+    else:
+        monkeypatch.setattr(
+            "shutil.which", lambda name: binary if name == app else None
+        )
+    name = core.manage(["start", app], direct=True)
+    assert re.fullmatch(rf"{app}-[0-9a-f]{{12}}", name)
+    argv = [binary, *flags]
+    args = hc.call_args.args
+    assert list(args[args.index("--") + 1 :]) == argv
+    session.update(name=name, argv=argv, status={"app": app, "state": "idle"})
     assert core.manage(["ls"], direct=True) == name
     core.manage(["send", name, "review this"], direct=True)
     hc.assert_called_with("send", "--if", "idle", "--", name, "review this")
     for key, value in [("app", "antigravity"), ("state", "blocked"), ("state", "done")]:
-        session["status"] = {"app": "codex", "state": "idle", key: value}
+        session["status"] = {"app": app, "state": "idle", key: value}
         with pytest.raises(ValueError):
             core.manage(["send", name, "review this"], direct=True)
         hc.assert_called_with("get", "--json", name)
-    session["argv"] = ["/opt/bin/codex"]
-    with pytest.raises(ValueError, match="not a managed"):
-        core.manage(["stop", name], direct=True)
+    for bad_argv in ([binary], [*argv, "--extra"]):
+        session["argv"] = bad_argv
+        with pytest.raises(ValueError, match="not a managed"):
+            core.manage(["stop", name], direct=True)
+        hc.assert_called_with("get", "--json", name)
 
 
 def test_session_lifecycle(hc, session, monkeypatch):
@@ -178,3 +201,19 @@ def test_failed_spawn_restores_previous_ownership(hc, already_manual):
     with pytest.raises(ValueError, match="attach failed"):
         core.handoff("take", NAME)
     assert json.loads(core.manage(["status", NAME]))["manual"] is already_manual
+
+
+def test_take_refuses_finished_terminal_but_release_works(hc, session, monkeypatch):
+    session["state"] = "exited"
+    popen = Mock()
+    monkeypatch.setattr(core.subprocess, "Popen", popen)
+
+    with pytest.raises(ValueError, match="not live"):
+        core.handoff("take", NAME)
+
+    popen.assert_not_called()
+    assert not core._marker(NAME).exists()
+
+    core._marker(NAME).touch()
+    core.handoff("release", NAME)
+    assert not core._marker(NAME).exists()

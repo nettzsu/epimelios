@@ -27,6 +27,7 @@ def test_prompt_reaches_bridge_as_one_argument(monkeypatch):
         ["kanban", "codex"],
         ["kanban", "antigravity"],
         ["doctor", "--kanban", "codex"],
+        ["doctor", "--kanban", "opencode"],
         ["--version", "ls"],
         ["serve", "extra"],
     ],
@@ -83,6 +84,7 @@ def test_kanban_uses_explicit_interpreter(monkeypatch):
     [
         ["start"],
         ["start", "codex"],
+        ["start", "opencode"],
         ["start", "antigravity"],
         ["ls"],
         ["status", "name"],
@@ -170,13 +172,13 @@ def test_subcommand_help_details(monkeypatch, capsys):
     start_usage, start_body = start.split("\n\n", 1)
     assert "[<AGENT>]" in " ".join(start_usage.split())
     assert "<AGENT>" in start_body
-    assert "codex" in start_body and "antigravity" in start_body
+    assert all(name in start_body for name in ("codex", "opencode", "antigravity"))
 
     doctor = _help(monkeypatch, capsys, "doctor")
     doctor_usage, doctor_body = doctor.split("\n\n", 1)
     assert "[--kanban | <AGENT>]" in " ".join(doctor_usage.split())
     assert "<AGENT>" in doctor_body
-    assert "codex" in doctor_body and "antigravity" in doctor_body
+    assert all(name in doctor_body for name in ("codex", "opencode", "antigravity"))
 
     kanban = _help(monkeypatch, capsys, "kanban")
     assert "EPIMELIOS_HERMES_PYTHON" not in kanban

@@ -57,6 +57,11 @@ def parse_args():
         "--codex", action="store_true", help="allow the client to start Codex sessions"
     )
     install.add_argument(
+        "--opencode",
+        action="store_true",
+        help="allow the client to start OpenCode sessions in trusted projects (normal permissions, no OS sandbox)",
+    )
+    install.add_argument(
         "--workdir",
         type=Path,
         default=Path("."),
@@ -105,7 +110,7 @@ def parse_args():
         action="store_true",
         help="process cards serially and poll every five seconds when idle",
     )
-    start = add_command(commands, "start", help="start a sandboxed session")
+    start = add_command(commands, "start", help="start an agent session")
     agents = ", ".join(core.AGENTS)
     for command in (start, diagnostics):
         command.add_argument(
@@ -171,6 +176,7 @@ def main():
                         args.workdir,
                         dry_run=args.dry_run,
                         codex=args.codex,
+                        opencode=args.opencode,
                     )
                 else:
                     setup.uninstall(dry_run=args.dry_run, legacy=args.legacy)

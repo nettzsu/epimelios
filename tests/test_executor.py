@@ -8,12 +8,12 @@ from unittest.mock import patch
 from epimelios import executor
 
 
-def dict_status(state, turn):
+def dict_status(state, turn, app="antigravity"):
     return {
         "state": "live",
         "manual": state == "manual",
         "turn": turn,
-        "status": None if state == "manual" else {"app": "antigravity", "state": state},
+        "status": None if state == "manual" else {"app": app, "state": state},
     }
 
 
@@ -410,3 +410,36 @@ class Execution(unittest.TestCase):
             [c.args[0] for c in bridge.call_args_list], ["start", "status", "send"]
         )
         self.assertTrue((self.folder / "session").exists())
+
+    def test_completion_requires_a_new_turn_and_an_agent_specific_state(self):
+        for agent, state, turn, valid in (
+            ("opencode", "idle", 3, True),
+            ("opencode", "done", 3, True),
+            ("opencode", "idle", 2, False),
+            ("codex", "idle", 3, False),
+            ("antigravity", "idle", 3, False),
+        ):
+            with self.subTest(agent=agent, state=state, turn=turn):
+                self._completion(agent, state, turn, valid)
+
+    def _completion(self, agent, state, turn, valid):
+        name = executor.core.AGENTS[agent].new_name()
+        request = unittest.mock.Mock(
+            side_effect=[
+                json.dumps(dict_status("idle", 2, agent)),
+                "",
+                json.dumps(dict_status(state, turn, agent)),
+                json.dumps(dict_status(state, turn, agent)),
+            ]
+        )
+        with (
+            patch("time.sleep"),
+            patch("time.monotonic", side_effect=[0, 1, 2, 301]),
+        ):
+            args = (name, self.folder / "task.md", None, request, agent)
+            if valid:
+                self.assertEqual(executor._collect(*args), turn)
+            else:
+                with self.assertRaisesRegex(TimeoutError, "No new completed turn"):
+                    executor._collect(*args)
+        self.assertEqual([c.args[0] for c in request.call_args_list].count("send"), 1)

@@ -105,6 +105,7 @@ def _read(request, op, *args):
 
 
 def _collect(name, task, progress, request, agent):
+    adapter = core.AGENTS[agent]
     submitted = False
     baseline = None
     deadline = time.monotonic() + 300
@@ -144,7 +145,9 @@ def _collect(name, task, progress, request, agent):
             blocked_since = None
             if state == "error":
                 raise RuntimeError("Agent error")
-            if status.get("app") == agent and state in ("idle", "done"):
+            if status.get("app") == agent and (
+                state == "idle" or state in adapter.FINISH_STATES
+            ):
                 turn = info.get("turn")
                 if type(turn) is not int or turn < 0:
                     raise RuntimeError("Invalid agent turn")
@@ -164,7 +167,7 @@ def _collect(name, task, progress, request, agent):
                 elif submitted:
                     if turn < baseline or turn > baseline + 1:
                         raise RuntimeError("Ambiguous agent turn; inspect session")
-                    if state == "done" and turn == baseline + 1:
+                    if state in adapter.FINISH_STATES and turn == baseline + 1:
                         return turn
         time.sleep(2)
 

@@ -5,9 +5,9 @@ import subprocess
 from contextlib import contextmanager
 
 from . import config
-from .adapters import antigravity, codex
+from .adapters import antigravity, codex, opencode
 
-AGENTS = {agent.APP: agent for agent in (antigravity, codex)}
+AGENTS = {agent.APP: agent for agent in (antigravity, codex, opencode)}
 
 LABEL = "owner=epimelios"
 
@@ -35,7 +35,7 @@ def call(*args):
 
 
 def _enabled(agent, *, direct):
-    return agent is not codex or direct or config.codex_enabled()
+    return direct or config.program_enabled(agent.BINARY)
 
 
 def _agent(name, *, direct):
@@ -76,7 +76,7 @@ def manage(args, *, direct=False):
             raise ValueError("unsupported agent")
         if not _enabled(agent, direct=direct):
             raise ValueError(
-                "Codex is not enabled on this bridge; configure programs.codex"
+                f"{agent.LABEL} is not enabled on this bridge; configure programs.{agent.BINARY}"
             )
         if args[0] == "doctor":
             if not shutil.which(agent.program()[0]):
@@ -137,10 +137,12 @@ def manage(args, *, direct=False):
 
 def handoff(action, name):
     with session_lock(wait=True):
-        _, marker, _ = lookup(name, direct=config.mode() == "direct")
+        info, marker, _ = lookup(name, direct=config.mode() == "direct")
         if action == "release":
             marker.unlink(missing_ok=True)
             return
+        if info["state"] != "live":
+            raise ValueError("session is not live")
         already_manual = marker.exists()
         if not already_manual:
             marker.touch(exist_ok=False)

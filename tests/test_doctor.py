@@ -22,16 +22,21 @@ def test_bridge_checks_only_list(monkeypatch, capsys):
     assert "bridge" in out and "agy-private" not in out
 
 
-def test_bridge_codex_checks_owner_program(monkeypatch, capsys):
+@pytest.mark.parametrize(
+    ("agent", "env"),
+    [("codex", "EPIMELIOS_CODEX"), ("opencode", "EPIMELIOS_OPENCODE")],
+)
+def test_bridge_agent_checks_owner_program(monkeypatch, capsys, agent, env):
+    monkeypatch.delenv(env, raising=False)
     monkeypatch.setattr(server, "request", lambda args: core.manage(args))
     call = Mock(return_value='{"terminals": []}')
     monkeypatch.setattr(core, "call", call)
     with pytest.raises(SystemExit):
-        invoke(monkeypatch, "codex")
+        invoke(monkeypatch, agent)
     assert "not enabled" in capsys.readouterr().err
     call.assert_not_called()
-    monkeypatch.setenv("EPIMELIOS_CODEX", sys.executable)
-    invoke(monkeypatch, "codex")
+    monkeypatch.setenv(env, sys.executable)
+    invoke(monkeypatch, agent)
     call.assert_called_once_with("ls", "--json", "--label", core.LABEL)
 
 
@@ -54,13 +59,16 @@ def test_direct_reports_multiple_failures_without_start(monkeypatch, capsys):
     assert "EPIMELIOS_CWD" in err and "hc" in err and "agy" in err
 
 
-def test_direct_codex_without_agy(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    ("agent", "key"), [("codex", "CODEX"), ("opencode", "OPENCODE")]
+)
+def test_direct_agent_without_agy(monkeypatch, tmp_path, agent, key):
     monkeypatch.setenv("EPIMELIOS_MODE", "direct")
     monkeypatch.setenv("EPIMELIOS_CWD", str(tmp_path))
-    for key in ("HC", "CODEX"):
-        monkeypatch.setenv("EPIMELIOS_" + key, sys.executable)
+    for env in ("HC", key):
+        monkeypatch.setenv("EPIMELIOS_" + env, sys.executable)
     monkeypatch.setattr(core, "call", Mock(return_value='{"terminals": []}'))
-    invoke(monkeypatch, "codex")
+    invoke(monkeypatch, agent)
 
 
 def test_direct_probes_only_ls(monkeypatch, tmp_path):

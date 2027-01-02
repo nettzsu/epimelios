@@ -45,6 +45,63 @@ def test_codex_setup_is_opt_in(host, monkeypatch, capsys):
     setup._admin.assert_not_called()
 
 
+def test_opencode_setup_is_opt_in(host, monkeypatch, capsys):
+    monkeypatch.setattr(setup.shutil, "which", lambda name: f"/usr/local/bin/{name}")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["epimelios", "bridge", "install", "--client", "hermes", "--dry-run"],
+    )
+    cli.main()
+    assert "opencode =" not in capsys.readouterr().out
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "epimelios",
+            "bridge",
+            "install",
+            "--client",
+            "hermes",
+            "--opencode",
+            "--dry-run",
+        ],
+    )
+    cli.main()
+    assert 'opencode = "/usr/local/bin/opencode"' in capsys.readouterr().out
+    setup._admin.assert_not_called()
+
+
+def test_opencode_alone_does_not_require_agy_or_codex(host, bridge, monkeypatch):
+    monkeypatch.setattr(
+        setup.shutil,
+        "which",
+        lambda name: None if name in ("agy", "codex") else f"/usr/local/bin/{name}",
+    )
+
+    def binary(name):
+        if name in ("agy", "codex"):
+            raise ValueError(f"Install {name}")
+        return f"/usr/local/bin/{name}"
+
+    monkeypatch.setattr(setup, "_binary", binary)
+    setup.install("hermes", host, dry_run=False, opencode=True)
+    cfg = tomllib.loads(setup.CONFIG.read_text())
+    assert cfg["programs"] == {
+        "hc": "/usr/local/bin/hc",
+        "opencode": "/usr/local/bin/opencode",
+    }
+
+
+def test_opencode_opt_in_respects_existing_config(host, bridge):
+    provision(host)
+    before = setup.CONFIG.read_text()
+    with pytest.raises(ValueError, match="refusing"):
+        setup.install("hermes", host, dry_run=False, opencode=True)
+    setup._admin.assert_not_called()
+    assert setup.CONFIG.read_text() == before
+
+
 def test_preview(host, monkeypatch, capsys):
     monkeypatch.setattr(
         sys,
@@ -111,6 +168,18 @@ def test_conflict_blocks_every_write(host, name):
     with pytest.raises(ValueError, match="refusing"):
         setup.install("hermes", host, dry_run=False)
     setup._admin.assert_not_called()
+
+
+@pytest.mark.parametrize("missing", ["CONFIG", "UNIT"])
+def test_partial_untracked_install_refused_before_mutation(host, bridge, missing):
+    provision(host)
+    (host / "install.json").unlink()
+    getattr(setup, missing).unlink()
+    with pytest.raises(ValueError):
+        setup.install("hermes", host, dry_run=False)
+    setup._admin.assert_not_called()
+    assert not getattr(setup, missing).exists()
+    assert not (host / "install.json").exists()
 
 
 @pytest.mark.parametrize("uid", [0, 1234])

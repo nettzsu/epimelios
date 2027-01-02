@@ -104,12 +104,12 @@ def _lock():
         os.close(fd)
 
 
-def install(client, workdir, *, dry_run, codex=False):
+def install(client, workdir, *, dry_run, codex=False, opencode=False):
     with _lock():
-        _install(client, workdir, dry_run=dry_run, codex=codex)
+        _install(client, workdir, dry_run=dry_run, codex=codex, opencode=opencode)
 
 
-def _install(client, workdir, *, dry_run, codex):
+def _install(client, workdir, *, dry_run, codex=False, opencode=False):
     uid = _owner()
     if not re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_-]*", client) or _account(client) in (
         0,
@@ -126,10 +126,12 @@ def _install(client, workdir, *, dry_run, codex):
         )
     unit = _unit(uid, executable)
     programs = ["hc"]
-    if not codex or shutil.which("agy"):
+    if not (codex or opencode) or shutil.which("agy"):
         programs.append("agy")
     if codex:
         programs.append("codex")
+    if opencode:
+        programs.append("opencode")
     body = _config(uid, client, project, {name: _binary(name) for name in programs})
     if not dry_run:
         _host()
@@ -144,6 +146,10 @@ def _install(client, workdir, *, dry_run, codex):
             "refusing to share the bridge with unrelated epimelios group members"
         )
     record = _receipt()
+    if new_config != new_unit and not record.exists():
+        raise ValueError(
+            "Incomplete bridge installation without install.json; inspect existing files"
+        )
     if record.exists():
         saved = _load(uid)
         if (

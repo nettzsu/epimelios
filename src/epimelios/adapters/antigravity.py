@@ -4,6 +4,9 @@ import secrets
 from .. import config
 
 APP = "antigravity"
+BINARY = "agy"
+LABEL = "Antigravity"
+FINISH_STATES = ("done",)
 NAME = re.compile(r"agy-[0-9a-f]{12}")
 
 

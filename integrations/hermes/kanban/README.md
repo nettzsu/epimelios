@@ -1,6 +1,6 @@
 # Hermes Kanban worker
 
-Assign a task on the `herdr` board to `antigravity` or `codex`. Once the
+Assign a task on the `herdr` board to `antigravity`, `codex` or `opencode`. Once the
 task is `ready`, the worker opens a session and sends the title and
 body. It attaches the report as `result.md` and moves the task to `review`.
 The worker doesn't choose a reviewer. On first submission, the task stays
@@ -8,8 +8,10 @@ assigned to the original agent. If you request changes, the next prompt includes
 your feedback. Hermes reuses the reviewer recorded when changes were requested.
 
 Use a trusted board and working directory. The review instructions are not a
-security boundary. Codex runs with workspace write access; its prompt permits
-read-only file commands and asks it to write only the report.
+security boundary. Codex runs with workspace write access and OpenCode
+(v2.6.7 via `opencode --standalone`) runs with its normal permissions (not an
+OS sandbox; use it only on trusted projects). The worker asks the agent to inspect files
+without changing the project and write only the report.
 
 ## Connect to Hermes
 
@@ -34,8 +36,8 @@ Set `HERMES_HOME` to the home that owns the board. For a first test, use a
 disposable home. Keep the Hermes dispatcher running to handle dependencies
 and recover stale claims.
 
-Reserve `antigravity` and `codex` for the worker on hosts that dispatch
-this board. The worker skips names that match a local Hermes profile,
+Reserve `antigravity`, `codex` and `opencode` for the worker on hosts that
+dispatch this board. The worker skips names that match a local Hermes profile,
 unknown assignees and unassigned cards.
 
 ## Configure the worker
@@ -98,10 +100,13 @@ hermes kanban boards create herdr
 epimelios doctor --kanban
 hermes kanban --board herdr create "Review the README" --assignee antigravity --workspace scratch
 hermes kanban --board herdr create "Review the tests" --assignee codex --workspace scratch
+hermes kanban --board herdr create "Review the docs" --assignee opencode --workspace scratch
 epimelios kanban --watch
 ```
 
-One worker handles both agents in board priority order. If an executable is
+One worker handles all configured agents in board priority order. On a bridge, OpenCode
+must be enabled explicitly via `programs.opencode`, `EPIMELIOS_OPENCODE` or
+`epimelios bridge install --opencode`. If an executable is
 missing or the bridge disallows an agent, its cards stay `ready` while the
 worker checks the next card. It never substitutes another agent. The doctor
 reports each agent separately and succeeds if at least one is available.

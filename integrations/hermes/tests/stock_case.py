@@ -32,9 +32,11 @@ with (
     def execute(assignment, *, directory, progress, **kwargs):
         directory.mkdir()
         (directory / "result.md").write_bytes(b"Checked.")
-        name = (
-            "codex-123456abcdef" if kwargs["agent"] == "codex" else "agy-123456abcdef"
-        )
+        name = {
+            "antigravity": "agy-123456abcdef",
+            "codex": "codex-123456abcdef",
+            "opencode": "opencode-123456abcdef",
+        }[kwargs["agent"]]
         progress(name, "working")
         return executor.Result(name, 1, b"Checked.")
 
@@ -83,48 +85,53 @@ with (
     disp.dispatch_once(c, board="herdr", spawn_fn=forbidden)
     assert kb.get_task(c, tid).status == "review"
     assert not kanban.run_once()
-    codex = create("codex")
-    fallback = create()
 
-    def available(op, *args):
-        if args == ("codex",):
-            raise ValueError("not enabled")
-        return ""
+    def check_optional_agent(agent):
+        card = create(agent)
+        fallback = create()
 
-    with (
-        patch.object(executor, "_bridge", side_effect=available),
-        patch.object(executor, "execute", side_effect=execute) as launch,
-    ):
-        assert kanban.run_once()
-        assert launch.call_args.kwargs["agent"] == "antigravity"
-        assert kb.get_task(c, fallback).status == "review"
-        try:
-            kanban.run_once()
-        except kanban.BackendUnavailable:
-            pass
-        else:
-            raise AssertionError("disabled Codex was accepted")
-    assert kb.get_task(c, codex).status == "ready" and not kb.list_runs(c, codex)
-    with patch.object(
-        kanban, "profile_exists_here", side_effect=lambda name: name == "codex"
-    ):
-        assert not kanban.run_once()
-    with patch.object(executor, "execute", side_effect=execute) as launch:
-        with patch("sys.argv", ["epimelios", "doctor", "--kanban"]):
-            cli.main()
-        assert not kb.list_runs(c, codex)
-        with patch("sys.argv", ["epimelios", "kanban"]):
-            cli.main()
-        assert launch.call_args.kwargs["agent"] == "codex"
-        assert not kanban.run_once()
-    assert not kb.list_runs(c, other)
-    task = kb.get_task(c, codex)
-    assert (task.status, task.assignee) == ("review", "codex")
-    assert len(kb.list_attachments(c, codex)) == 1
-    assert (
-        kb.task_attachments_dir(codex, board="herdr") / "result.md"
-    ).read_bytes() == b"Checked."
-    disp.dispatch_once(c, board="herdr", spawn_fn=forbidden)
+        def available(op, *args):
+            if args == (agent,):
+                raise ValueError("not enabled")
+            return ""
+
+        with (
+            patch.object(executor, "_bridge", side_effect=available),
+            patch.object(executor, "execute", side_effect=execute) as launch,
+        ):
+            assert kanban.run_once()
+            assert launch.call_args.kwargs["agent"] == "antigravity"
+            assert kb.get_task(c, fallback).status == "review"
+            try:
+                kanban.run_once()
+            except kanban.BackendUnavailable:
+                pass
+            else:
+                raise AssertionError("disabled agent was accepted")
+        assert kb.get_task(c, card).status == "ready" and not kb.list_runs(c, card)
+        with patch.object(
+            kanban, "profile_exists_here", side_effect=lambda name: name == agent
+        ):
+            assert not kanban.run_once()
+        with patch.object(executor, "execute", side_effect=execute) as launch:
+            with patch("sys.argv", ["epimelios", "doctor", "--kanban"]):
+                cli.main()
+            assert not kb.list_runs(c, card)
+            with patch("sys.argv", ["epimelios", "kanban"]):
+                cli.main()
+            assert launch.call_args.kwargs["agent"] == agent
+            assert not kanban.run_once()
+        assert not kb.list_runs(c, other)
+        task = kb.get_task(c, card)
+        assert (task.status, task.assignee) == ("review", agent)
+        assert len(kb.list_attachments(c, card)) == 1
+        assert (
+            kb.task_attachments_dir(card, board="herdr") / "result.md"
+        ).read_bytes() == b"Checked."
+        disp.dispatch_once(c, board="herdr", spawn_fn=forbidden)
+
+    check_optional_agent("codex")
+    check_optional_agent("opencode")
     race = create()
     first = kb.claim_task(c, race, claimer="first", ttl_seconds=10)
     owner = kanban.Claim(c, first, "first")

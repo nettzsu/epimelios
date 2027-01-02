@@ -54,7 +54,7 @@ def run(*, kanban=False, agent="antigravity"):
         check("workdir", _workdir)
         check("hc", lambda: _program("hc"))
         if not kanban:
-            binary = "codex" if agent == "codex" else "agy"
+            binary = core.AGENTS[agent].BINARY
             check(binary, lambda: _program(binary))
         label = "hc ls"
     else:
@@ -79,7 +79,9 @@ def run(*, kanban=False, agent="antigravity"):
     elif not failed:
         check(
             label,
-            lambda: executor.check_ready(mode, agent if agent == "codex" else None),
+            lambda: executor.check_ready(
+                mode, agent if agent != "antigravity" else None
+            ),
         )
     if failed:
         raise SystemExit(1)

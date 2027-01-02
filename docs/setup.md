@@ -15,6 +15,10 @@ any trust prompts.
 - Codex CLI (`codex`) runs with `--no-daemon --sandbox workspace-write
   --ask-for-approval on-request`. It can edit files in the workspace.
   Use `epimelios doctor codex` and `epimelios start codex` for this agent.
+- OpenCode v2.6.7 (`opencode`) runs via `opencode --standalone` with its
+  normal permissions. It is not an OS sandbox; use it only on trusted
+  projects. In direct mode it only needs to be on `PATH`. Use
+  `epimelios doctor opencode` and `epimelios start opencode`.
 
 ## One account
 
@@ -46,10 +50,11 @@ uv tool install epimelios
 epimelios bridge install --client hermes
 ```
 
-To allow Codex on a new bridge, add `--codex` to `epimelios bridge install --client hermes`.
-This works without `agy`. On an existing bridge, set `codex` to the absolute
-path of the owner's executable under `[programs]` in `/etc/epimelios/config.toml`
-and restart `epimelios.service`. Installing Codex alone does not grant access.
+To allow Codex or OpenCode on a new bridge, add `--codex` or `--opencode`
+to `epimelios bridge install --client hermes`. This works without `agy`.
+To change agents on an existing CLI-managed bridge, preview
+`epimelios bridge uninstall --dry-run`, uninstall and reinstall with the desired flags. Editing the recorded configuration by
+hand prevents automatic removal. Installing a binary alone does not grant access.
 
 Use `--dry-run` to preview the files and permissions without invoking sudo.
 The command uses the current directory unless you pass `--workdir <DIR>`.
@@ -119,12 +124,13 @@ services.epimelios = {
 };
 ```
 
-For Codex, also declare the executable path in the host configuration:
+Keep only the lines for agents you want to enable on the bridge:
 
 ```nix
 environment.etc."epimelios/config.toml".text = ''
   [programs]
   codex = "/run/current-system/sw/bin/codex"
+  opencode = "/run/current-system/sw/bin/opencode"
 '';
 ```
 
@@ -153,11 +159,13 @@ worker instructions instead. The worker doesn't need the skill.
 
 Run `epimelios doctor` in the same environment as Hermes. In direct mode
 it checks the owner, runtime directory, project and executables. In bridge
-mode it checks the socket by asking the service to list sessions. Neither
-check starts an agent or verifies your sign-in. A failed bridge request
+mode the default probe lists sessions. `doctor codex` and `doctor opencode`
+also check the selected executable on the owner side. No probe starts an
+agent or verifies your sign-in. A failed bridge request
 never switches to direct mode.
 
-An existing config file, `EPIMELIOS_UID`, `EPIMELIOS_SOCKET` or the
+An existing config file, `EPIMELIOS_CONFIG`, `EPIMELIOS_UID`, `EPIMELIOS_SOCKET`
+(`HERDR_AGENT_UID` also counts for Kanban) or the
 `/run/epimelios` directory selects the bridge unless you specify a mode.
 For legacy clients that relied on the socket alone, set `EPIMELIOS_MODE=bridge`
 in the Hermes service before upgrading. Otherwise a new process started while
@@ -169,12 +177,13 @@ override the corresponding keys:
 | TOML key | Environment | Default |
 | --- | --- | --- |
 | `mode` | `EPIMELIOS_MODE` | `direct` on a fresh install; `bridge` with existing configuration |
-| `uid` | `EPIMELIOS_UID` | Current UID in direct mode; required for `serve` |
+| `uid` | `EPIMELIOS_UID` | Current UID in direct mode; required for `serve` and owner controls on the bridge |
 | `workdir` | `EPIMELIOS_CWD` | Current directory in direct mode; required for bridge launches |
 | `socket` | `EPIMELIOS_SOCKET` | `/run/epimelios/bridge.sock` |
 | `programs.hc` | `EPIMELIOS_HC` | Search `PATH` |
 | `programs.agy` | `EPIMELIOS_AGY` | Search `PATH` |
 | `programs.codex` | `EPIMELIOS_CODEX` | Search `PATH` in direct mode; disabled on the bridge |
+| `programs.opencode` | `EPIMELIOS_OPENCODE` | Search `PATH` in direct mode; disabled on the bridge |
 
 Use absolute paths. In a split setup, keep the owner's executables and
 configuration outside directories writable by Hermes.
