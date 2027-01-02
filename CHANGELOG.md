@@ -14,6 +14,8 @@
 - Use `epimelios bridge install` and `epimelios bridge uninstall` instead of
   `epimelios setup` and `epimelios uninstall`. The old commands still work
   but print a deprecation warning.
+- CLI help lists commands before options and shows that `doctor` accepts
+  either an agent name or `--kanban`, not both.
 
 ## [0.4.1] - 2027-01-01
 

@@ -52,7 +52,7 @@ path of the owner's executable under `[programs]` in `/etc/epimelios/config.toml
 and restart `epimelios.service`. Installing Codex alone does not grant access.
 
 Use `--dry-run` to preview the files and permissions without invoking sudo.
-The command uses the current directory unless you pass `--workdir PATH`.
+The command uses the current directory unless you pass `--workdir <DIR>`.
 It asks for sudo to create the `epimelios` group, add the client, install
 `/etc/epimelios/config.toml` and `epimelios.service`, enable lingering and
 start the bridge at boot. The bridge runs as the owner. Keep the owner's
@@ -178,3 +178,7 @@ override the corresponding keys:
 
 Use absolute paths. In a split setup, keep the owner's executables and
 configuration outside directories writable by Hermes.
+
+If Hermes is installed in a separate Python environment, set
+`EPIMELIOS_HERMES_PYTHON` to the absolute path of its Python interpreter for
+`epimelios kanban` and `epimelios doctor --kanban`.

@@ -7,23 +7,42 @@ from pathlib import Path
 from . import config, core, doctor, executor, server
 
 
+class _CommandFormatter(argparse.HelpFormatter):
+    def add_argument(self, action):
+        # Keep <COMMAND> in usage, but list the commands directly in help.
+        if isinstance(action, argparse._SubParsersAction):
+            self.add_arguments(action._get_subactions())
+            return
+        super().add_argument(action)
+
+
 def parse_args():
+    def add_command(subparsers, name, *, help, description=None, **kwargs):
+        return subparsers.add_parser(
+            name, help=help, description=description or help, **kwargs
+        )
+
     parser = argparse.ArgumentParser(
         prog="epimelios",
         allow_abbrev=False,
-        epilog="Fresh installs use direct mode. Set EPIMELIOS_MODE=bridge for a separate account.",
+        formatter_class=_CommandFormatter,
     )
+    parser._positionals.title = "commands"
     parser.add_argument(
         "--version", action="store_true", help="show the installed version"
     )
-    commands = parser.add_subparsers(
-        dest="command", title="commands", metavar="<COMMAND>"
+    commands = parser.add_subparsers(dest="command", metavar="<COMMAND>")
+    bridge = add_command(
+        commands,
+        "bridge",
+        help="install or remove the systemd bridge",
+        allow_abbrev=False,
+        formatter_class=_CommandFormatter,
     )
-    bridge = commands.add_parser(
-        "bridge", help="install or remove the systemd bridge", allow_abbrev=False
-    )
-    actions = bridge.add_subparsers(dest="action", required=True)
-    install = actions.add_parser(
+    bridge._positionals.title = "commands"
+    actions = bridge.add_subparsers(dest="action", required=True, metavar="<COMMAND>")
+    install = add_command(
+        actions,
         "install",
         help="install the bridge for a separate Linux account",
         allow_abbrev=False,
@@ -41,13 +60,17 @@ def parse_args():
         "--workdir",
         type=Path,
         default=Path("."),
+        metavar="<DIR>",
         help="project directory (default: current)",
     )
     install.add_argument(
         "--dry-run", action="store_true", help="preview without sudo or writes"
     )
-    remove = actions.add_parser(
-        "uninstall", help="remove the systemd bridge, not the CLI", allow_abbrev=False
+    remove = add_command(
+        actions,
+        "uninstall",
+        help="remove the systemd bridge, not the CLI",
+        allow_abbrev=False,
     )
     remove.add_argument(
         "--dry-run", action="store_true", help="preview without sudo or writes"
@@ -57,19 +80,24 @@ def parse_args():
         action="store_true",
         help="confirm removal of 0.4.0 files only; keep group access and lingering",
     )
-    commands.add_parser("serve", help="listen on the Unix socket (owner only)")
-    diagnostics = commands.add_parser(
-        "doctor", help="check setup without starting an agent", allow_abbrev=False
+    add_command(commands, "serve", help="listen on the Unix socket (owner only)")
+    diagnostics = add_command(
+        commands,
+        "doctor",
+        help="check setup without starting an agent",
+        usage="%(prog)s [-h] [--kanban | <AGENT>]",
+        allow_abbrev=False,
     )
     diagnostics.add_argument(
         "--kanban",
         action="store_true",
-        help="also check worker settings and the herdr board",
+        help="check all agents, worker settings, and the herdr board",
     )
-    worker = commands.add_parser(
+    worker = add_command(
+        commands,
         "kanban",
         help="run a Hermes Kanban review worker",
-        description="Review one ready task on the herdr board using its assignee (antigravity or codex). Set EPIMELIOS_HERMES_PYTHON to the absolute path of Hermes Python if installed separately.",
+        description="review one ready task on the herdr board with its assigned agent",
         allow_abbrev=False,
     )
     worker.add_argument(
@@ -77,16 +105,18 @@ def parse_args():
         action="store_true",
         help="process cards serially and poll every five seconds when idle",
     )
-    start = commands.add_parser("start", help="start a sandboxed session")
+    start = add_command(commands, "start", help="start a sandboxed session")
+    agents = ", ".join(core.AGENTS)
     for command in (start, diagnostics):
         command.add_argument(
             "agent",
             nargs="?",
             choices=tuple(core.AGENTS),
-            help="agent to use (default: antigravity)",
+            metavar="<AGENT>",
+            help=f"agent to use: {agents} (default: antigravity)",
         )
-    commands.add_parser("ls", help="list managed sessions")
-    for name, description in (
+    add_command(commands, "ls", help="list managed sessions")
+    for name, help_text in (
         ("status", "show session status as JSON"),
         ("send", "send a prompt to an idle agent"),
         ("read", "print the last 40 terminal lines"),
@@ -94,7 +124,7 @@ def parse_args():
         ("take", "attach and take manual control (owner only)"),
         ("release", "return control to automation (owner only)"),
     ):
-        command = commands.add_parser(name, help=description, description=description)
+        command = add_command(commands, name, help=help_text)
         command.add_argument(
             "name", metavar="<NAME>", help="session name from epimelios ls"
         )

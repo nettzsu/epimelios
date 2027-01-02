@@ -141,3 +141,42 @@ def test_direct_only_needs_mode(monkeypatch, tmp_path):
     with pytest.raises(SystemExit, match="owner only"):
         monkeypatch.setattr(sys, "argv", ["epimelios", "serve"])
         cli.main()
+
+
+def _help(monkeypatch, capsys, *args):
+    monkeypatch.setattr(sys, "argv", ["epimelios", *args, "--help"])
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert exc.value.code == 0
+    return capsys.readouterr().out
+
+
+@pytest.mark.parametrize("args", [(), ("bridge",)])
+def test_subcommand_help_layout(monkeypatch, capsys, args):
+    out = _help(monkeypatch, capsys, *args)
+    usage, body = out.split("\n\n", 1)
+    assert "<COMMAND>" in usage
+    assert out.index("\ncommands:\n") < out.index("\noptions:\n")
+    assert "<COMMAND>" not in body
+    if not args:
+        assert "EPIMELIOS_MODE" not in out
+
+
+def test_subcommand_help_details(monkeypatch, capsys):
+    install = _help(monkeypatch, capsys, "bridge", "install")
+    assert "--workdir <DIR>" in install
+
+    start = _help(monkeypatch, capsys, "start")
+    start_usage, start_body = start.split("\n\n", 1)
+    assert "[<AGENT>]" in " ".join(start_usage.split())
+    assert "<AGENT>" in start_body
+    assert "codex" in start_body and "antigravity" in start_body
+
+    doctor = _help(monkeypatch, capsys, "doctor")
+    doctor_usage, doctor_body = doctor.split("\n\n", 1)
+    assert "[--kanban | <AGENT>]" in " ".join(doctor_usage.split())
+    assert "<AGENT>" in doctor_body
+    assert "codex" in doctor_body and "antigravity" in doctor_body
+
+    kanban = _help(monkeypatch, capsys, "kanban")
+    assert "EPIMELIOS_HERMES_PYTHON" not in kanban
