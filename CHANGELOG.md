@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- Use `epimelios browse` to find, take and release sessions without typing names.
+- Run OpenCode interactively or assign Kanban cards to `opencode`. Bridge
+  owners must explicitly enable it. OpenCode runs with its normal permissions.
+
+### Fixed
+
+- Reject attempts to take a finished session before marking it manual.
+- Refuse a partial bridge installation without an installation record.
+
 ## [0.5.0] - 2027-01-02
 
 ### Added

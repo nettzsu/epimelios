@@ -28,7 +28,7 @@
 You can delegate work interactively, run automated reviews through Hermes
 Kanban, and take over a live session without restarting the agent.
 
-Interactive sessions support Antigravity and [Codex CLI](https://developers.openai.com/codex/cli/).
+Interactive sessions support Antigravity, [Codex CLI](https://developers.openai.com/codex/cli/), and OpenCode.
 If Hermes runs under a separate account,
 the bridge limits its access to sessions managed by epimelios.
 
@@ -36,7 +36,8 @@ the bridge limits its access to sessions managed by epimelios.
 
 Follow the [setup guide](docs/setup.md). Use direct mode if Hermes runs
 under your account, or the bridge if it runs under a separate account.
-Check the connection with `epimelios doctor`.
+Check the connection with `epimelios doctor`, `epimelios doctor codex`
+or `epimelios doctor opencode`.
 
 ## Usage
 
@@ -47,28 +48,21 @@ Ask Hermes:
 > Start Antigravity with epimelios and ask it to review the README.
 > Don't change any files. Leave the session open and tell me its name.
 
-Ask for Codex instead to use `epimelios start codex`. Without an agent name,
-`epimelios start` launches Antigravity.
+Ask for Codex or OpenCode instead to use `epimelios start codex` or
+`epimelios start opencode`. Without an agent name, `epimelios start`
+launches Antigravity.
 
-To take over, run this on the same host with the name Hermes gave you:
+Run `epimelios browse` as the owner on the same host. Select a session
+with the arrows or `/` to search, then press Enter to take over.
+`Ctrl+\` returns to the list without handing control back. Press `r`
+then `y` to release the session, or `q` to quit and keep control.
 
-```sh
-epimelios take agy-a1b2c3d4e5f6
-```
-
-Taking over doesn't interrupt the current turn. epimelios blocks reads,
-prompts and stops until you release the session, even if you detach with
-`Ctrl+\`. To hand it back:
-
-```sh
-epimelios release agy-a1b2c3d4e5f6
-```
-
-When you're done, ask Hermes to stop the session.
+While you have control, epimelios blocks reads, prompts and stops.
+If you already know the name, [take and release](docs/cli.md) work directly.
 
 ### Kanban
 
 The [Hermes Kanban worker](integrations/hermes/kanban/README.md) picks up
 `ready` tasks on the `herdr` board, attaches `result.md` and moves the task
 to `review`. Run `epimelios kanban --watch` once. Each task’s assignee
-(`antigravity` or `codex`) selects the agent.
+(`antigravity`, `codex` or `opencode`) selects the agent.
