@@ -5,6 +5,10 @@
 <h1 align="center">epimelios</h1>
 
 <p align="center">
+  <i>Built <b>with</b> Hermes, <b>for</b> Hermes</i>
+</p>
+
+<p align="center">
   <a href="https://github.com/nettzsu/epimelios/actions/workflows/ci.yml"><img
     alt="CI"
     src="https://img.shields.io/github/actions/workflow/status/nettzsu/epimelios/ci.yml?style=flat-square&amp;labelColor=000&amp;color=fff&amp;label=ci"
